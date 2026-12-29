@@ -16,7 +16,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: "(studio_frontend_bad_origin == 1) or (studio_synthetic_probe_success == 0)"
+              expr: "clamp_max((studio_frontend_bad_origin > bool 0) + (studio_synthetic_probe_success == bool 0), 1)"
               instant: true
               refId: A
           - refId: B
@@ -55,7 +55,7 @@ groups:
               to: 0
             datasourceUid: prometheus
             model:
-              expr: "(studio_live_workers == 0) or (studio_oldest_queued_job_age_seconds > 300)"
+              expr: "clamp_max((studio_live_workers == bool 0) + (studio_oldest_queued_job_age_seconds > bool 300), 1)"
               instant: true
               refId: A
           - refId: B

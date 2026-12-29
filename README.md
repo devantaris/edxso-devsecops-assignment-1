@@ -81,6 +81,7 @@ make smoke
 - [System Architecture & Diagram](docs/ARCHITECTURE.md) ([PNG](docs/diagrams/system-architecture.png))
 - [Operations, Deployment, Rollback & Reconciliation Runbook](docs/RUNBOOK.md)
 - [Part A Verification & Live Evidence](docs/PART_A_VERIFICATION.md)
+- [50-User k6 Before/After Load Test Report](docs/LOAD_TEST_REPORT.md)
 - [Product Truth (`PRODUCT.md`)](PRODUCT.md) & [Design System (`DESIGN.md`)](DESIGN.md)
 
 ---
