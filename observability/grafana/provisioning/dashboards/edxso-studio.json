@@ -1,0 +1,173 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_synthetic_probe_success", "refId": "A" }],
+      "title": "Synthetic Journey",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "color": "red", "text": "BROKEN" }, "1": { "color": "green", "text": "HEALTHY" } }, "type": "value" }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "id": 2,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_live_workers", "refId": "A" }],
+      "title": "Live Workers",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "id": 3,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_queue_length", "refId": "A" }],
+      "title": "Queue Length",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 30 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "id": 4,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_oldest_queued_job_age_seconds", "refId": "A" }],
+      "title": "Oldest Queued Age",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 120 }, { "color": "red", "value": 300 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "id": 5,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_credit_ledger_invariant_mismatch", "refId": "A" }],
+      "title": "Ledger Mismatches",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 0 },
+      "id": 6,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_frontend_bad_origin", "refId": "A" }],
+      "title": "Localhost Origin Leak",
+      "type": "stat",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "color": "green", "text": "CLEAN" }, "1": { "color": "red", "text": "LEAKED" } }, "type": "value" }
+          ],
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        }
+      }
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 4 },
+      "id": 7,
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (status_code) (rate(api_http_requests_total[1m]))", "legendFormat": "HTTP {{status_code}}", "refId": "A" }
+      ],
+      "title": "API Request Rate (req/s by status)",
+      "type": "timeseries",
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 4 },
+      "id": 8,
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "(sum(rate(api_http_requests_total{status_code=~\"5..\"}[2m])) / clamp_min(sum(rate(api_http_requests_total[2m])), 0.001)) * 100", "legendFormat": "5xx Error %", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "(sum(rate(api_http_requests_total{status_code=~\"4..\"}[2m])) / clamp_min(sum(rate(api_http_requests_total[2m])), 0.001)) * 100", "legendFormat": "4xx Client Error %", "refId": "B" }
+      ],
+      "title": "API Error Rate (%)",
+      "type": "timeseries",
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0 } }
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 11 },
+      "id": 9,
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "histogram_quantile(0.95, sum by (le) (rate(api_http_request_duration_seconds_bucket[2m])))", "legendFormat": "p95 latency", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "histogram_quantile(0.50, sum by (le) (rate(api_http_request_duration_seconds_bucket[2m])))", "legendFormat": "p50 latency", "refId": "B" }
+      ],
+      "title": "API Response Latency (p50 / p95)",
+      "type": "timeseries",
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 11 },
+      "id": 10,
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "studio_jobs_status_count", "legendFormat": "{{status}}", "refId": "A" }
+      ],
+      "title": "Jobs by State & Queue Depth",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 6, "w": 12, "x": 0, "y": 18 },
+      "id": 11,
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "(sum(studio_jobs_terminal_10m_count{status=\"failed\"}) / clamp_min(sum(studio_jobs_terminal_10m_count), 1)) * 100", "legendFormat": "10m Failure Rate %", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(increase(api_auth_failures_total[5m]))", "legendFormat": "Auth Failures (5m)", "refId": "B" }
+      ],
+      "title": "Job Failure Rate (%) & Security Auth Failures",
+      "type": "timeseries"
+    },
+    {
+      "gridPos": { "h": 6, "w": 12, "x": 12, "y": 18 },
+      "id": 12,
+      "options": {
+        "alertInstanceLabelFilter": "",
+        "alertName": "",
+        "dashboardAlerts": false,
+        "groupBy": [],
+        "groupMode": "default",
+        "maxItems": 10,
+        "sortOrder": 1,
+        "stateFilter": { "error": true, "firing": true, "noData": false, "normal": true, "pending": true },
+        "viewMode": "list"
+      },
+      "title": "Active & Monitored Alerts",
+      "type": "alertlist"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["edxso", "devsecops", "studio"],
+  "time": { "from": "now-30m", "to": "now" },
+  "title": "EDXSO AI Studio — Production Operations",
+  "uid": "edxso-studio-ops"
+}

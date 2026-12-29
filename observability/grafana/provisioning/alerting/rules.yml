@@ -1,0 +1,163 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: EDXSO Studio Alerts
+    folder: EDXSO Studio
+    interval: 15s
+    rules:
+      - uid: edxso-journey-broken
+        title: Generate Journey Broken (Frontend / Origin Check)
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: "(studio_frontend_bad_origin == 1) or (studio_synthetic_probe_success == 0)"
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [0]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              refId: B
+              type: classic_conditions
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 30s
+        annotations:
+          summary: Synthetic Generate Video probe failed or frontend bundle contains localhost origin.
+        labels:
+          severity: critical
+
+      - uid: edxso-queue-stalled
+        title: Worker Pool Offline or Queue Stalled
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: "(studio_live_workers == 0) or (studio_oldest_queued_job_age_seconds > 300)"
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [0]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: No live Celery workers or oldest queued job exceeds 5 minutes.
+        labels:
+          severity: critical
+
+      - uid: edxso-api-5xx
+        title: High API 5xx Error Rate (>5%)
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: "(sum(rate(api_http_requests_total{status_code=~\"5..\"}[2m])) / clamp_min(sum(rate(api_http_requests_total[2m])), 0.001)) * 100"
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [5]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: Alerting
+        for: 1m
+        annotations:
+          summary: API 5xx error rate exceeded 5% over 2 minutes.
+        labels:
+          severity: critical
+
+      - uid: edxso-auth-failures
+        title: Repeated Auth / RBAC Failures (Security)
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: "sum(increase(api_auth_failures_total[5m]))"
+              instant: true
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [20]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+              refId: B
+              type: classic_conditions
+        noDataState: OK
+        execErrState: OK
+        for: 30s
+        annotations:
+          summary: More than 20 authentication or authorization failures in 5 minutes.
+        labels:
+          severity: warning

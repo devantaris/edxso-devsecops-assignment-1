@@ -1,0 +1,101 @@
+groups:
+  - name: edxso_production_readiness
+    interval: 15s
+    rules:
+      - alert: FrontendGenerateJourneyBroken
+        expr: >
+          (studio_frontend_bad_origin == 1)
+          or (studio_synthetic_probe_success == 0)
+          or (time() - studio_synthetic_last_success_timestamp_seconds > 120)
+          or absent(studio_synthetic_last_success_timestamp_seconds)
+        for: 30s
+        labels:
+          severity: critical
+          team: devsecops
+        annotations:
+          summary: "Generate Video user journey failed or frontend points to invalid origin"
+          description: "Synthetic probe failed or detected localhost/bad API origin in live frontend bundle (detects localhost:8000 incident within ~90s)."
+
+      - alert: HighApiErrorRate
+        expr: >
+          (
+            sum(rate(api_http_requests_total{status_code=~"5.."}[2m]))
+            / clamp_min(sum(rate(api_http_requests_total[2m])), 0.001)
+          ) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "API 5xx error rate exceeded 5%"
+          description: "More than 5% of API requests returned 5xx over the last 2 minutes."
+
+      - alert: WorkerQueueStalled
+        expr: >
+          (studio_live_workers == 0)
+          or (studio_oldest_queued_job_age_seconds > 300)
+        for: 1m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Background worker pool offline or queue stalled > 5m"
+          description: "Either 0 live Celery workers responded to ping or the oldest queued job has waited over 5 minutes."
+
+      - alert: HighJobFailureRate
+        expr: >
+          (
+            sum(studio_jobs_terminal_10m_count{status="failed"})
+            / clamp_min(sum(studio_jobs_terminal_10m_count), 1)
+          ) > 0.20
+          and sum(studio_jobs_terminal_10m_count) >= 5
+        for: 1m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Video job failure rate exceeded 20% over 10 minutes"
+          description: "At least 5 jobs finished in the last 10 minutes and over 20% ended in failed state."
+
+      - alert: CreditLedgerInvariantMismatch
+        expr: studio_credit_ledger_invariant_mismatch > 0
+        for: 0m
+        labels:
+          severity: critical
+          team: payments
+        annotations:
+          summary: "Credit account reserved balance disagrees with append-only credit_ledger"
+          description: "One or more accounts have accounts.reserved != sum(open ledger reserves). Do not auto-mutate; inspect immediately."
+
+  - name: edxso_security_signals
+    interval: 15s
+    rules:
+      - alert: RepeatedAuthFailures
+        expr: sum(increase(api_auth_failures_total[5m])) > 20
+        for: 30s
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Repeated authentication/authorization failures detected"
+          description: "More than 20 invalid tokens, bad credentials, or forbidden admin attempts in 5 minutes."
+
+      - alert: HighApiRequestVolumeAnomaly
+        expr: sum(rate(api_http_requests_total[1m])) > 40
+        for: 1m
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Abnormal API request volume (possible scraping or abuse)"
+          description: "API request rate exceeded 40 req/s sustained for 1 minute."
+
+      - alert: FrontendClientErrorBeaconSpike
+        expr: sum(increase(api_client_telemetry_errors_total[5m])) > 3
+        for: 30s
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: "Browser clients reporting API connection failures"
+          description: "Frontend error beacons indicate client-side network/origin failures."
