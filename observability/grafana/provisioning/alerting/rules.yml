@@ -4,7 +4,7 @@ groups:
   - orgId: 1
     name: EDXSO Studio Alerts
     folder: EDXSO Studio
-    interval: 15s
+    interval: 10s
     rules:
       - uid: edxso-journey-broken
         title: Generate Journey Broken (Frontend / Origin Check)

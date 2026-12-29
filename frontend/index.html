@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>EDXSO AI Content Studio</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script src="/config.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to workspace</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="18" rx="3" stroke="currentColor" stroke-width="1.8" />
+          <path d="M10 8.5L16 12L10 15.5V8.5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-title">EDXSO AI Content Studio</span>
+        <span class="env-badge" id="envBadge">Fictional Assessment Demo</span>
+      </div>
+
+      <div class="topbar-actions" id="sessionBar" hidden>
+        <div class="credit-summary" aria-label="Credit balance summary">
+          <div class="credit-chip">
+            <span class="credit-label">Available</span>
+            <strong class="credit-value tabular" id="availCredits">0</strong>
+          </div>
+          <div class="credit-chip">
+            <span class="credit-label">Held in Reserve</span>
+            <strong class="credit-value tabular" id="reservedCredits">0</strong>
+          </div>
+        </div>
+        <div class="user-controls">
+          <span class="user-email" id="userEmail"></span>
+          <button type="button" class="btn-secondary btn-sm" id="logoutBtn">Sign out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="mainContent" class="page-wrap">
+    <!-- Authentication Gate -->
+    <section id="authView" class="auth-shell" aria-labelledby="authHeading">
+      <div class="sheet auth-sheet">
+        <div class="sheet-header">
+          <h1 id="authHeading">Sign in to EDXSO Studio</h1>
+          <p class="sheet-sub">Create product video ad briefs asynchronously with atomic credit protection.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tabLogin" class="tab-btn is-active" aria-selected="true">Sign in</button>
+          <button type="button" role="tab" id="tabRegister" class="tab-btn" aria-selected="false">Create account</button>
+        </div>
+
+        <form id="authForm" class="form-stack" novalidate>
+          <div class="field" id="fullNameGroup" hidden>
+            <label for="authName">Full name</label>
+            <input id="authName" name="full_name" type="text" autocomplete="name" placeholder="Aarav Nair (Fictional)" />
+          </div>
+
+          <div class="field">
+            <label for="authEmail">Work email</label>
+            <input id="authEmail" name="email" type="email" autocomplete="email" required placeholder="creator@fictional.edxso.demo" />
+          </div>
+
+          <div class="field">
+            <label for="authPassword">Password</label>
+            <input id="authPassword" name="password" type="password" autocomplete="current-password" required placeholder="Enter password" />
+          </div>
+
+          <div id="authNotice" class="alert-box" role="alert" hidden></div>
+
+          <button type="submit" class="btn-primary" id="authSubmitBtn">Sign in</button>
+        </form>
+
+        <div class="demo-helper">
+          <p class="helper-title">Fictional test accounts</p>
+          <p class="helper-copy">Pre-fill a seeded demo address and enter the password from your local <code>.env</code>, or switch to <strong>Create account</strong> for 10 fresh trial credits.</p>
+          <div class="helper-actions">
+            <button type="button" class="btn-secondary btn-sm" data-prefill="alice@fictional.edxso.demo">Fill Alice</button>
+            <button type="button" class="btn-secondary btn-sm" data-prefill="bob@fictional.edxso.demo">Fill Bob</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Creator Studio Workspace -->
+    <section id="studioView" hidden>
+      <!-- Signature Move: Credit Escrow Lifecycle Strip -->
+      <div class="escrow-strip sheet" aria-label="Credit escrow lifecycle">
+        <ol class="escrow-steps" id="escrowSteps">
+          <li class="escrow-step" data-stage="reserve">
+            <span class="step-index">1</span>
+            <span>Reserve 1 Credit Atomically</span>
+          </li>
+          <li class="escrow-arrow" aria-hidden="true">→</li>
+          <li class="escrow-step" data-stage="render">
+            <span class="step-index">2</span>
+            <span>Render Async in Worker (30–90s)</span>
+          </li>
+          <li class="escrow-arrow" aria-hidden="true">→</li>
+          <li class="escrow-step" data-stage="settle">
+            <span class="step-index">3</span>
+            <span>Capture on Success / Release on Failure</span>
+          </li>
+        </ol>
+        <p class="escrow-meta">
+          <span class="mono" id="selectedJobBadge">No active selection</span>
+          <span class="ledger-note">Escrow &amp; append-only invariant adapted from LedgerSwitch</span>
+        </p>
+      </div>
+
+      <div id="studioBanner" class="alert-box" role="alert" hidden></div>
+
+      <div class="workspace-grid">
+        <!-- Left Column: Brief Submission Form -->
+        <section class="sheet composer-sheet" aria-labelledby="composerHeading">
+          <div class="sheet-header row-between">
+            <div>
+              <h1 id="composerHeading">New Video Ad Brief</h1>
+              <p class="sheet-sub">Queued immediately; 1 credit captured only upon success.</p>
+            </div>
+          </div>
+
+          <form id="generateForm" class="form-stack" novalidate>
+            <div class="field">
+              <label for="productName">Product or program name</label>
+              <input id="productName" name="product_name" type="text" required minlength="2" maxlength="140"
+                     placeholder="e.g. EDXSO R-Cube School Assessment" />
+            </div>
+
+            <div class="field">
+              <label for="targetAudience">Target audience</label>
+              <select id="targetAudience" name="target_audience">
+                <option value="K-12 Principals & Academic Heads">K-12 Principals &amp; Academic Heads</option>
+                <option value="School Founders & Trustees">School Founders &amp; Trustees</option>
+                <option value="Teachers & Instructional Coaches">Teachers &amp; Instructional Coaches</option>
+                <option value="EdTech Growth & Founding Teams">EdTech Growth &amp; Founding Teams</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="promptText">Video script &amp; visual brief</label>
+              <textarea id="promptText" name="prompt" rows="5" required minlength="10" maxlength="2000"
+                        placeholder="Describe the key learning or institutional outcomes to highlight in this 30s ad..."></textarea>
+            </div>
+
+            <details class="advanced-options">
+              <summary>Request options (idempotency &amp; simulation)</summary>
+              <div class="advanced-body">
+                <div class="field">
+                  <label for="idemKeyInput">Idempotency-Key</label>
+                  <div class="inline-field">
+                    <input id="idemKeyInput" class="mono" type="text" maxlength="128" placeholder="Auto-generated per submission" />
+                    <button type="button" class="btn-secondary btn-sm" id="regenKeyBtn">New key</button>
+                  </div>
+                  <p class="field-hint">Re-submitting with the same key replays the existing job without reserving a second credit.</p>
+                </div>
+              </div>
+            </details>
+
+            <div id="formFeedback" class="alert-box" role="status" aria-live="polite" hidden></div>
+
+            <button type="submit" class="btn-primary" id="submitJobBtn">
+              Reserve 1 Credit &amp; Queue Video
+            </button>
+          </form>
+        </section>
+
+        <!-- Right Column: Live Generation Queue + Append-Only Credit Ledger -->
+        <div class="right-stack">
+          <section class="sheet" aria-labelledby="queueHeading">
+            <div class="sheet-header row-between">
+              <div>
+                <h2 id="queueHeading">Generation Queue</h2>
+                <p class="sheet-sub">Click a job row to inspect details and highlight its ledger entries.</p>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" id="refreshBtn">Refresh</button>
+            </div>
+
+            <div id="jobDetailBar" class="detail-bar" hidden></div>
+
+            <div class="table-scroll">
+              <table class="data-table" id="jobsTable">
+                <thead>
+                  <tr>
+                    <th scope="col">Job ID</th>
+                    <th scope="col">Product Brief</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Attempts</th>
+                    <th scope="col">Duration</th>
+                  </tr>
+                </thead>
+                <tbody id="jobsTbody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="sheet" aria-labelledby="ledgerHeading">
+            <div class="sheet-header row-between">
+              <div>
+                <h2 id="ledgerHeading">Append-Only Credit Ledger</h2>
+                <p class="sheet-sub">Immutable transaction log; at most one settlement per job.</p>
+              </div>
+              <span class="mono ledger-count" id="ledgerCount">0 entries</span>
+            </div>
+
+            <div class="table-scroll">
+              <table class="data-table" id="ledgerTable">
+                <thead>
+                  <tr>
+                    <th scope="col">Entry</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Job Ref</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Note</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTbody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <span>EDXSO AI Content Studio · Fictional DevSecOps &amp; Reliability Assessment Demo</span>
+      <span>Simulated 30–90s video pipeline · Synthetic data only</span>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
