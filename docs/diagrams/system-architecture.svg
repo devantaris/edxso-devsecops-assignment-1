@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" width="1280" height="760" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="1280" height="760" fill="#f8fafc"/>
+
+  <!-- Top Banner -->
+  <rect x="0" y="0" width="1280" height="72" fill="#0f213b"/>
+  <rect x="0" y="69" width="1280" height="3" fill="#1d4ed8"/>
+  <text x="40" y="34" fill="#ffffff" font-size="22" font-weight="700">EDXSO AI Content Studio — System Architecture (Part A)</text>
+  <text x="40" y="55" fill="#cbd5e1" font-size="13">Asynchronous Job Queue · LedgerSwitch Credit Escrow · Isolated Data Plane · Observability &amp; Synthetic Probe</text>
+
+  <!-- Network Zone: Public / Edge -->
+  <rect x="36" y="96" width="1208" height="200" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="54" y="120" fill="#0f213b" font-size="12" font-weight="700" letter-spacing="1">PUBLIC ENTRY &amp; APPLICATION NETWORK (app_net)</text>
+
+  <!-- Client -->
+  <rect x="64" y="148" width="210" height="120" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="84" y="178" fill="#0f213b" font-size="15" font-weight="700">Creator Browser</text>
+  <text x="84" y="200" fill="#334155" font-size="12">Static Studio UI (Zero CDN)</text>
+  <text x="84" y="218" fill="#334155" font-size="12">JWT Bearer + Idempotency-Key</text>
+  <text x="84" y="244" fill="#1d4ed8" font-size="11" font-weight="600">Relative /api calls only</text>
+
+  <!-- Edge -->
+  <rect x="354" y="148" width="230" height="120" rx="6" fill="#ffffff" stroke="#0f213b" stroke-width="1.5"/>
+  <text x="374" y="178" fill="#0f213b" font-size="15" font-weight="700">Edge Proxy (Nginx :8080)</text>
+  <text x="374" y="200" fill="#334155" font-size="12">Serves frontend/ &amp; /config.js</text>
+  <text x="374" y="218" fill="#334155" font-size="12">Injects X-Request-Id header</text>
+  <text x="374" y="244" fill="#475569" font-size="11" font-weight="600">Security headers · JSON access logs</text>
+
+  <!-- API -->
+  <rect x="664" y="148" width="245" height="120" rx="6" fill="#ffffff" stroke="#0f213b" stroke-width="1.5"/>
+  <text x="684" y="178" fill="#0f213b" font-size="15" font-weight="700">Application API (FastAPI :8000)</text>
+  <text x="684" y="200" fill="#334155" font-size="12">POST /api/generate → 202 + job_id</text>
+  <text x="684" y="218" fill="#334155" font-size="12">GET /api/jobs/{id} (404 isolation)</text>
+  <text x="684" y="244" fill="#047857" font-size="11" font-weight="600">Prometheus /metrics · JSON logs</text>
+
+  <!-- Probe -->
+  <rect x="990" y="148" width="225" height="120" rx="6" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="1008" y="178" fill="#0f213b" font-size="15" font-weight="700">Synthetic Origin Probe</text>
+  <text x="1008" y="200" fill="#334155" font-size="12">Scans live JS for localhost leaks</text>
+  <text x="1008" y="218" fill="#334155" font-size="12">Tests /auth/login → /generate</text>
+  <text x="1008" y="244" fill="#047857" font-size="11" font-weight="600">Exports :9102/metrics (&lt;90s alert)</text>
+
+  <!-- Network Zone: Isolated Internal -->
+  <rect x="36" y="330" width="790" height="216" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text x="54" y="354" fill="#92400e" font-size="12" font-weight="700" letter-spacing="0.6">INTERNAL NETWORK (internal: true)</text>
+
+  <!-- Postgres -->
+  <rect x="64" y="370" width="245" height="150" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="84" y="400" fill="#0f213b" font-size="15" font-weight="700">PostgreSQL 16 (Ledger DB)</text>
+  <text x="84" y="422" fill="#334155" font-size="12">users · accounts(available, reserved)</text>
+  <text x="84" y="440" fill="#334155" font-size="12">jobs (idempotency unique index)</text>
+  <text x="84" y="458" fill="#334155" font-size="12">Append-only credit_ledger</text>
+  <text x="84" y="486" fill="#92400e" font-size="11" font-weight="600">DB triggers + single-settlement index</text>
+
+  <!-- Redis -->
+  <rect x="342" y="370" width="210" height="150" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="362" y="400" fill="#0f213b" font-size="15" font-weight="700">Redis 7 Broker</text>
+  <text x="362" y="422" fill="#334155" font-size="12">Password-protected queue</text>
+  <text x="362" y="440" fill="#334155" font-size="12">Append-only persistence (AOF)</text>
+  <text x="362" y="486" fill="#b91c1c" font-size="11" font-weight="600">Holds job IDs; 10m visibility</text>
+
+  <!-- Worker -->
+  <rect x="582" y="370" width="220" height="150" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+  <text x="600" y="400" fill="#0f213b" font-size="15" font-weight="700">Celery Worker Pool</text>
+  <text x="600" y="422" fill="#334155" font-size="12">acks_late=True, prefetch=1</text>
+  <text x="600" y="440" fill="#334155" font-size="12">30–90s simulated render</text>
+  <text x="600" y="458" fill="#334155" font-size="12">Retries w/ backoff (max 3)</text>
+  <text x="600" y="486" fill="#1d4ed8" font-size="11" font-weight="600">Atomic capture or release</text>
+
+  <!-- Reconciler & Observability -->
+  <rect x="850" y="324" width="394" height="222" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="868" y="348" fill="#0f213b" font-size="12" font-weight="700" letter-spacing="1">RECONCILIATION &amp; OBSERVABILITY</text>
+
+  <rect x="872" y="370" width="350" height="72" rx="6" fill="#f8fafc" stroke="#475569" stroke-width="1.5"/>
+  <text x="890" y="396" fill="#0f213b" font-size="14" font-weight="700">Reconciler Service (:9101/metrics)</text>
+  <text x="890" y="418" fill="#334155" font-size="12">Orphan recovery · Republish · Invariant audit</text>
+
+  <rect x="872" y="456" width="166" height="64" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="1.5"/>
+  <text x="888" y="482" fill="#0f213b" font-size="14" font-weight="700">Prometheus</text>
+  <text x="888" y="502" fill="#334155" font-size="11">127.0.0.1:9090 · 15s scrapes</text>
+
+  <rect x="1056" y="456" width="166" height="64" rx="6" fill="#ecfdf5" stroke="#047857" stroke-width="1.5"/>
+  <text x="1072" y="482" fill="#0f213b" font-size="14" font-weight="700">Grafana</text>
+  <text x="1072" y="502" fill="#334155" font-size="11">127.0.0.1:3000 · Dashboard</text>
+
+  <!-- Bottom Legend / Flow -->
+  <rect x="36" y="572" width="1208" height="156" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="54" y="600" fill="#0f213b" font-size="13" font-weight="700">ATOMIC CREDIT &amp; TRACEABILITY GUARANTEES</text>
+  <text x="54" y="628" fill="#334155" font-size="13">1. Request Tracing: Edge generates X-Request-Id → API logs &amp; forwards via Celery task headers → Worker logs emit request_id + job_id in JSON.</text>
+  <text x="54" y="654" fill="#334155" font-size="13">2. Credit Escrow (LedgerSwitch model): POST /api/generate locks (user_id, Idempotency-Key), moves 1 credit available → reserved, inserts reserve ledger row.</text>
+  <text x="54" y="680" fill="#334155" font-size="13">3. Single Settlement: DB partial unique index prevents duplicate capture or release; crashed workers are recovered cleanly by Reconciler + acks_late.</text>
+  <text x="54" y="706" fill="#334155" font-size="13">4. Incident Detection: Synthetic Probe validates live served JS/config origin &amp; end-to-end /api/generate; localhost:8000 leak alerts within ~70s.</text>
+
+  <!-- Arrows -->
+  <line x1="274" y1="208" x2="354" y2="208" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <line x1="584" y1="208" x2="664" y2="208" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <!-- Probe -> Edge routed cleanly over top of API box -->
+  <path d="M 1102 148 L 1102 128 L 469 128 L 469 148" fill="none" stroke="#047857" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow)"/>
+
+  <!-- API -> Postgres & Redis routed cleanly right of zone title -->
+  <path d="M 730 268 L 730 306 L 295 306 L 295 370" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <path d="M 760 268 L 760 316 L 460 316 L 460 370" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Redis <-> Worker <-> Postgres -->
+  <line x1="552" y1="445" x2="582" y2="445" stroke="#1d4ed8" stroke-width="2" marker-end="url(#arrow-blue)"/>
+  <path d="M 692 520 L 692 536 L 186 536 L 186 520" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- Reconciler -> DB / Redis & Prometheus scrape -->
+  <line x1="872" y1="406" x2="802" y2="406" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+  <line x1="955" y1="456" x2="955" y2="442" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrow)"/>
+  <!-- Grafana -> Prometheus -->
+  <line x1="1056" y1="488" x2="1038" y2="488" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)"/>
+</svg>
