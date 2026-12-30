@@ -4,7 +4,7 @@ import time
 
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.db import get_conn
+from app.db import get_system_conn
 from app.ledger import capture_job_credit, release_job_credit
 from app.logging_config import job_id_ctx, request_id_ctx
 
@@ -26,26 +26,25 @@ def generate_video(self, job_id: str) -> dict:
 
     try:
         task_id = getattr(self.request, "id", None)
-        with get_conn() as conn:
-            with conn.transaction():
-                job = conn.execute(
-                    """
-                    UPDATE jobs
-                    SET status = 'running',
-                        attempts = attempts + 1,
-                        started_at = COALESCE(started_at, now()),
-                        updated_at = now(),
-                        celery_task_id = COALESCE(celery_task_id, %s)
-                    WHERE id = %s
-                      AND (
-                        status = 'queued'
-                        OR (status = 'running' AND (celery_task_id = %s OR celery_task_id IS NULL))
-                      )
-                    RETURNING id, user_id, product_name, target_audience, simulated_duration_sec,
-                              simulate_fail_times, attempts, max_attempts, request_id
-                    """,
-                    (task_id, job_id, task_id),
-                ).fetchone()
+        with get_system_conn() as conn:
+            job = conn.execute(
+                """
+                UPDATE jobs
+                SET status = 'running',
+                    attempts = attempts + 1,
+                    started_at = COALESCE(started_at, now()),
+                    updated_at = now(),
+                    celery_task_id = COALESCE(celery_task_id, %s)
+                WHERE id = %s
+                  AND (
+                    status = 'queued'
+                    OR (status = 'running' AND (celery_task_id = %s OR celery_task_id IS NULL))
+                  )
+                RETURNING id, user_id, product_name, target_audience, simulated_duration_sec,
+                          simulate_fail_times, attempts, max_attempts, request_id
+                """,
+                (task_id, job_id, task_id),
+            ).fetchone()
 
         if job is None:
             logger.info("Skipping job because it is already terminal or missing", extra={"event": "job_skipped"})
@@ -82,7 +81,7 @@ def generate_video(self, job_id: str) -> dict:
             "asset_ref": f"private://renders/{job['user_id']}/{job_id}.mp4",
         }
 
-        with get_conn() as conn:
+        with get_system_conn() as conn:
             captured = capture_job_credit(
                 conn,
                 job_id=job_id,
@@ -103,22 +102,21 @@ def generate_video(self, job_id: str) -> dict:
             extra={"event": "job_attempt_failed", "attempt": attempt},
         )
         if attempt < job["max_attempts"]:
-            with get_conn() as conn:
-                with conn.transaction():
-                    conn.execute(
-                        """
-                        UPDATE jobs
-                        SET status = 'queued',
-                            error_message = %s,
-                            updated_at = now()
-                        WHERE id = %s AND status = 'running' AND attempts = %s
-                        """,
-                        (str(exc), job_id, attempt),
-                    )
+            with get_system_conn() as conn:
+                conn.execute(
+                    """
+                    UPDATE jobs
+                    SET status = 'queued',
+                        error_message = %s,
+                        updated_at = now()
+                    WHERE id = %s AND status = 'running' AND attempts = %s
+                    """,
+                    (str(exc), job_id, attempt),
+                )
             backoff_sec = min(2**attempt, 10)
             raise self.retry(exc=exc, countdown=backoff_sec, max_retries=job["max_attempts"])
 
-        with get_conn() as conn:
+        with get_system_conn() as conn:
             released = release_job_credit(
                 conn,
                 job_id=job_id,
@@ -134,7 +132,7 @@ def generate_video(self, job_id: str) -> dict:
 
     except Exception as exc:
         logger.exception("Unexpected worker error on job %s", job_id, extra={"event": "job_unexpected_error"})
-        with get_conn() as conn:
+        with get_system_conn() as conn:
             row = conn.execute("SELECT attempts, max_attempts FROM jobs WHERE id = %s", (job_id,)).fetchone()
             if row and row["attempts"] >= row["max_attempts"]:
                 release_job_credit(conn, job_id=job_id, error_message=f"Unexpected worker failure: {exc}")

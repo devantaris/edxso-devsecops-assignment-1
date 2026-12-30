@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     synthetic_probe_email: str = "probe-bot@fictional.edxso.demo"
     synthetic_probe_password: str = ""
 
+    app_db_user: str = "edxso_app"
+    app_db_password: str = ""
+    allow_fault_injection: bool = False
     cors_allow_origin: str = ""
 
 

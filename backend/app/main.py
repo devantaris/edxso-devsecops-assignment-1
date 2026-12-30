@@ -20,7 +20,7 @@ from app.auth import (
 )
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.db import close_pool, get_conn, get_pool
+from app.db import close_pool, get_conn, get_pool, get_system_conn, get_user_conn
 from app.ledger import (
     IdempotencyConflictError,
     InsufficientCreditsError,
@@ -175,24 +175,23 @@ def register(payload: RegisterRequest) -> dict[str, Any]:
     email_norm = payload.email.strip().lower()
     pw_hash = hash_password(payload.password)
 
-    with get_conn() as conn:
+    with get_system_conn() as conn:
         existing = conn.execute("SELECT id FROM users WHERE email = %s", (email_norm,)).fetchone()
         if existing is not None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
 
-        with conn.transaction():
-            user = conn.execute(
-                """
-                INSERT INTO users (email, full_name, password_hash, role, is_synthetic)
-                VALUES (%s, %s, %s, 'creator', FALSE)
-                RETURNING id, email, full_name, role
-                """,
-                (email_norm, payload.full_name.strip(), pw_hash),
-            ).fetchone()
-            conn.execute(
-                "INSERT INTO accounts (user_id, available, reserved) VALUES (%s, 0, 0)",
-                (user["id"],),
-            )
+        user = conn.execute(
+            """
+            INSERT INTO users (email, full_name, password_hash, role, is_synthetic)
+            VALUES (%s, %s, %s, 'creator', FALSE)
+            RETURNING id, email, full_name, role
+            """,
+            (email_norm, payload.full_name.strip(), pw_hash),
+        ).fetchone()
+        conn.execute(
+            "INSERT INTO accounts (user_id, available, reserved) VALUES (%s, 0, 0)",
+            (user["id"],),
+        )
 
         grant_credits(
             conn,
@@ -245,7 +244,7 @@ def login(payload: LoginRequest) -> dict[str, Any]:
 @app.get("/api/me")
 def get_me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     user_id = str(current_user["id"])
-    with get_conn() as conn:
+    with get_user_conn(user_id) as conn:
         acct = conn.execute(
             "SELECT available, reserved, updated_at FROM accounts WHERE user_id = %s",
             (user_id,),
@@ -297,6 +296,12 @@ def create_generation_job(
             detail="Idempotency-Key must be at most 128 characters",
         )
 
+    if payload.simulate_fail_times > 0 and not settings.allow_fault_injection and current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Fault injection is disabled in production mode",
+        )
+
     duration_sec = payload.simulated_duration_sec or random.randint(
         settings.simulated_duration_min_sec,
         settings.simulated_duration_max_sec,
@@ -305,7 +310,7 @@ def create_generation_job(
     request_id = request_id_ctx.get()
 
     try:
-        with get_conn() as conn:
+        with get_user_conn(user_id) as conn:
             job, credits, replayed = reserve_and_create_job(
                 conn,
                 user_id=user_id,
@@ -341,19 +346,18 @@ def create_generation_job(
             "replayed": True,
         }
 
-    # publish only after commit so workers don't pick up uncommitted rows
+    # publish only after the user transaction commits so workers never see missing rows
     try:
         async_result = celery_app.send_task(
             "app.tasks.generate_video",
             args=[job_id_str],
             headers={"request_id": request_id},
         )
-        with get_conn() as conn:
-            with conn.transaction():
-                conn.execute(
-                    "UPDATE jobs SET celery_task_id = %s, enqueued_at = now(), updated_at = now() WHERE id = %s",
-                    (async_result.id, job_id_str),
-                )
+        with get_user_conn(user_id) as conn:
+            conn.execute(
+                "UPDATE jobs SET celery_task_id = %s, enqueued_at = now(), updated_at = now() WHERE id = %s",
+                (async_result.id, job_id_str),
+            )
         GENERATE_REQUESTS_TOTAL.labels(outcome="accepted").inc()
     except Exception:
         # already saved in postgres; reconciler will pick this up and re-enqueue
@@ -374,7 +378,7 @@ def create_generation_job(
 
 @app.get("/api/jobs")
 def list_my_jobs(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    with get_conn() as conn:
+    with get_user_conn(str(current_user["id"])) as conn:
         rows = conn.execute(
             """
             SELECT id AS job_id, product_name, target_audience, status, attempts, max_attempts,
@@ -393,7 +397,7 @@ def list_my_jobs(current_user: dict[str, Any] = Depends(get_current_user)) -> di
 @app.get("/api/jobs/{job_id}")
 def get_job_status(job_id: uuid.UUID, current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     job_id_ctx.set(str(job_id))
-    with get_conn() as conn:
+    with get_user_conn(str(current_user["id"])) as conn:
         job = conn.execute(
             """
             SELECT id AS job_id, product_name, target_audience, status, attempts, max_attempts,
@@ -424,7 +428,7 @@ def report_client_error(payload: ClientTelemetryError) -> dict[str, str]:
 
 @app.get("/api/admin/overview")
 def admin_overview(_admin: dict[str, Any] = Depends(require_admin)) -> dict[str, Any]:
-    with get_conn() as conn:
+    with get_system_conn() as conn:
         counts = conn.execute(
             """
             SELECT status, count(*) AS total

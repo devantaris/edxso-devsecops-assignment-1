@@ -1,0 +1,27 @@
+﻿=== BEFORE: DB Role & RLS ===
+ current_user | usesuper 
+--------------+----------
+ edxso_admin  | t
+(1 row)
+
+   tablename   | rowsecurity 
+---------------+-------------
+ accounts      | f
+ credit_ledger | f
+ jobs          | f
+ users         | f
+(4 rows)
+
+
+=== BEFORE: Cross-user SQL visibility without WHERE filter ===
+ distinct_users_visible_in_jobs 
+--------------------------------
+                             53
+(1 row)
+
+
+=== BEFORE: Edge 30-request rapid burst + sensitive path probe ===
+30 rapid /api/health hits -> 200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200,200
+GET /.env status -> 200
+SQLi pattern probe status -> 200
+Content-Security-Policy header -> MISSING

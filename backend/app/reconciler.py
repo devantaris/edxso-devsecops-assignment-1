@@ -7,7 +7,7 @@ from prometheus_client import Gauge, start_http_server
 
 from app.celery_app import celery_app
 from app.config import get_settings
-from app.db import get_conn
+from app.db import get_system_conn
 from app.ledger import grant_credits, release_job_credit
 from app.logging_config import configure_logging, job_id_ctx
 
@@ -51,7 +51,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
     queue_len = redis_client.llen("celery")
     QUEUE_LENGTH_GAUGE.set(queue_len)
 
-    with get_conn() as conn:
+    with get_system_conn() as conn:
         # catch committed jobs if the initial redis enqueue failed
         unpublished = conn.execute(
             """
@@ -64,24 +64,26 @@ def reconcile_once(redis_client: redis.Redis) -> None:
             LIMIT 50
             """
         ).fetchall()
-        for row in unpublished:
-            jid = str(row["id"])
-            tok = job_id_ctx.set(jid)
-            try:
-                async_res = celery_app.send_task(
-                    "app.tasks.generate_video",
-                    args=[jid],
-                    headers={"request_id": row["request_id"]},
-                )
-                with conn.transaction():
-                    conn.execute(
-                        "UPDATE jobs SET celery_task_id = %s, enqueued_at = now(), updated_at = now() WHERE id = %s",
-                        (async_res.id, jid),
-                    )
-                logger.warning("Re-published committed job missing broker enqueue", extra={"event": "reconcile_republish"})
-            finally:
-                job_id_ctx.reset(tok)
 
+    for row in unpublished:
+        jid = str(row["id"])
+        tok = job_id_ctx.set(jid)
+        try:
+            async_res = celery_app.send_task(
+                "app.tasks.generate_video",
+                args=[jid],
+                headers={"request_id": row["request_id"]},
+            )
+            with get_system_conn() as conn:
+                conn.execute(
+                    "UPDATE jobs SET celery_task_id = %s, enqueued_at = now(), updated_at = now() WHERE id = %s",
+                    (async_res.id, jid),
+                )
+            logger.warning("Re-published committed job missing broker enqueue", extra={"event": "reconcile_republish"})
+        finally:
+            job_id_ctx.reset(tok)
+
+    with get_system_conn() as conn:
         # requeue or release running jobs whose worker died mid-render
         stale_running = conn.execute(
             """
@@ -95,37 +97,38 @@ def reconcile_once(redis_client: redis.Redis) -> None:
             (settings.job_stale_grace_sec,),
         ).fetchall()
 
-        for row in stale_running:
-            jid = str(row["id"])
-            if jid in active_job_ids:
-                continue
-            tok = job_id_ctx.set(jid)
-            try:
-                if row["attempts"] < row["max_attempts"]:
-                    new_task_id = str(uuid.uuid4())
-                    with conn.transaction():
-                        updated = conn.execute(
-                            """
-                            UPDATE jobs
-                            SET status = 'queued',
-                                celery_task_id = %s,
-                                error_message = 'Recovered after worker interruption; requeuing',
-                                enqueued_at = now(),
-                                updated_at = now()
-                            WHERE id = %s AND status = 'running' AND attempts = %s
-                            RETURNING id
-                            """,
-                            (new_task_id, jid, row["attempts"]),
-                        ).fetchone()
-                    if updated:
-                        celery_app.send_task(
-                            "app.tasks.generate_video",
-                            args=[jid],
-                            task_id=new_task_id,
-                            headers={"request_id": row["request_id"]},
-                        )
-                        logger.warning("Requeued orphaned job from crashed worker", extra={"event": "reconcile_requeue"})
-                else:
+    for row in stale_running:
+        jid = str(row["id"])
+        if jid in active_job_ids:
+            continue
+        tok = job_id_ctx.set(jid)
+        try:
+            if row["attempts"] < row["max_attempts"]:
+                new_task_id = str(uuid.uuid4())
+                with get_system_conn() as conn:
+                    updated = conn.execute(
+                        """
+                        UPDATE jobs
+                        SET status = 'queued',
+                            celery_task_id = %s,
+                            error_message = 'Recovered after worker interruption; requeuing',
+                            enqueued_at = now(),
+                            updated_at = now()
+                        WHERE id = %s AND status = 'running' AND attempts = %s
+                        RETURNING id
+                        """,
+                        (new_task_id, jid, row["attempts"]),
+                    ).fetchone()
+                if updated:
+                    celery_app.send_task(
+                        "app.tasks.generate_video",
+                        args=[jid],
+                        task_id=new_task_id,
+                        headers={"request_id": row["request_id"]},
+                    )
+                    logger.warning("Requeued orphaned job from crashed worker", extra={"event": "reconcile_requeue"})
+            else:
+                with get_system_conn() as conn:
                     released = release_job_credit(
                         conn,
                         job_id=jid,
@@ -133,14 +136,15 @@ def reconcile_once(redis_client: redis.Redis) -> None:
                         note=f"Reconciler released 1 credit for abandoned job {jid}",
                         expected_attempt=row["attempts"],
                     )
-                    logger.error(
-                        "Abandoned job exhausted attempts; credit released=%s",
-                        released,
-                        extra={"event": "reconcile_release"},
-                    )
-            finally:
-                job_id_ctx.reset(tok)
+                logger.error(
+                    "Abandoned job exhausted attempts; credit released=%s",
+                    released,
+                    extra={"event": "reconcile_release"},
+                )
+        finally:
+            job_id_ctx.reset(tok)
 
+    with get_system_conn() as conn:
         # fail & refund jobs sitting queued longer than the queue timeout
         expired_queued = conn.execute(
             """

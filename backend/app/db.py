@@ -41,3 +41,26 @@ def get_conn() -> Iterator[Connection]:
             if not conn.closed and conn.info.transaction_status != 0:
                 conn.rollback()
             raise
+
+
+@contextmanager
+def get_user_conn(user_id: str) -> Iterator[Connection]:
+    """Scope Postgres RLS context strictly to the authenticated user for this transaction."""
+    with get_conn() as conn:
+        with conn.transaction():
+            conn.execute(
+                "SELECT set_config('app.current_user_id', %s, true), set_config('app.bypass_rls', 'off', true)",
+                (str(user_id),),
+            )
+            yield conn
+
+
+@contextmanager
+def get_system_conn() -> Iterator[Connection]:
+    """Explicit system context for worker settlement, reconciler, and admin overview."""
+    with get_conn() as conn:
+        with conn.transaction():
+            conn.execute(
+                "SELECT set_config('app.current_user_id', '', true), set_config('app.bypass_rls', 'on', true)"
+            )
+            yield conn

@@ -80,6 +80,16 @@ groups:
           summary: "Repeated authentication/authorization failures detected"
           description: "More than 20 invalid tokens, bad credentials, or forbidden admin attempts in 5 minutes."
 
+      - alert: EnumerationOrUnauthorizedProbeSpike
+        expr: sum(increase(api_http_requests_total{status_code=~"401|403|404"}[5m])) > 25
+        for: 30s
+        labels:
+          severity: warning
+          team: security
+        annotations:
+          summary: "Abnormal 401/403/404 probe spike detected at API layer"
+          description: "More than 25 unauthorized, forbidden, or missing-resource probes in 5 minutes (possible enumeration or slow scraping)."
+
       - alert: HighApiRequestVolumeAnomaly
         expr: sum(rate(api_http_requests_total[1m])) > 40
         for: 1m
