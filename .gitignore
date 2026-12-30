@@ -18,7 +18,5 @@ dist/
 # Local data & ephemeral review/test artifacts
 pgdata/
 .last_deployed_tag
-.impeccable/review/
-.impeccable/mocks/
-.impeccable/config.local.json
+.impeccable/
 *.log

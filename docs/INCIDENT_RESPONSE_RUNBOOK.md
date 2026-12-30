@@ -1,37 +1,38 @@
 # Security & Incident Response Runbook
 
-A quick 6-step field guide when a security alert fires (`RepeatedAuthFailures`, `EnumerationOrUnauthorizedProbeSpike`, `CreditLedgerInvariantMismatch`, or `FrontendGenerateJourneyBroken`).
+Short 6-step emergency checklist when a security or production alert fires (`RepeatedAuthFailures`, `EnumerationOrUnauthorizedProbeSpike`, `CreditLedgerInvariantMismatch`, or `FrontendGenerateJourneyBroken`).
 
 ---
 
-## Step 1: Triage (First 5 Minutes)
-- Open **Prometheus Alerts** (`http://127.0.0.1:9090/alerts`) and **Grafana** (`http://127.0.0.1:3000`) to see what actually fired.
-- Pick a severity: **SEV-1** if secrets leaked, credit math doesn't balance, or all generations are down; **SEV-2** if Edge is already stopping scrapers/scanners with `429` / `403`.
+## 1. Triage (first 5 minutes)
+- Open Prometheus (`http://127.0.0.1:9090/alerts`) and Grafana (`http://127.0.0.1:3000`) to confirm which alert fired and check if normal user generation is still succeeding.
+- Call **SEV-1** if a secret leaked, ledger math disagrees (`CreditLedgerInvariantMismatch > 0`), or all generations are failing; **SEV-2** if Edge is already stopping noisy scraping/scanning with `429` or `403`.
 - Pull recent JSON logs by `request_id` or `job_id`:
   ```powershell
   docker compose logs --since 15m edge api worker reconciler
   ```
 
-## Step 2: Contain (Stop the Bleeding)
-- **Bad frontend deploy / `localhost` leak:** Run `.\scripts\rollback.ps1` (or `make rollback`) immediately.
-- **Leaked secret or stolen user token:** Rotate `JWT_SECRET` and `APP_DB_PASSWORD` in `.env` and restart `api`, `worker`, `reconciler` (`docker compose up -d`). Rotating `JWT_SECRET` logs out all active tokens immediately.
-- **Single-IP scraper or brute force:** Tighten `limit_req` or add `deny <IP>;` in [edge/nginx.conf](../edge/nginx.conf) and run `docker compose exec edge nginx -s reload`.
+## 2. Contain (stop the bleeding)
+- Bad frontend deploy or `localhost` config leak: run `.\scripts\rollback.ps1` (or `make rollback`) immediately.
+- Leaked `JWT_SECRET`, DB password, or compromised session: rotate `JWT_SECRET` and `APP_DB_PASSWORD` in `.env` and restart `api`, `worker`, and `reconciler` (`docker compose up -d`). Changing `JWT_SECRET` invalidates all active tokens right away.
+- Active single-IP brute force or scraper: tighten `limit_req` or add `deny <IP>;` in [edge/nginx.conf](../edge/nginx.conf) and run `docker compose exec edge nginx -s reload`.
 
-## Step 3: Save Evidence Before Restarting Everything
-- Export recent container logs before wiping containers:
+## 3. Preserve evidence before wiping anything
+- Save container and Nginx logs before recreating containers:
   ```powershell
   docker compose logs --timestamps edge api worker reconciler > "incident_logs_$(Get-Date -Format yyyyMMdd_HHmmss).log"
   ```
-- Save a read-only copy of affected `jobs` and `credit_ledger` rows plus current `git rev-parse HEAD`.
+- Export a read-only copy of affected `jobs` and `credit_ledger` rows and note `git rev-parse HEAD`.
 
-## Step 4: Fix the Root Cause
-- Patch the code, Nginx rule, or Postgres RLS policy, add a regression check in [verify_part_b.py](../scripts/verify_part_b.py), and let GitHub Actions (`Gitleaks`, `pip-audit`, `Trivy`) scan it.
-- Never `UPDATE` or `DELETE` rows in `credit_ledger` - always fix imbalances with the compensating `incident-refund:` script in [POSTMORTEM.md](POSTMORTEM.md#3-practical-plan-to-find-the-312-users--refund-safely).
+## 4. Remediate the root cause
+- Patch the route auth check, Postgres RLS policy, Nginx rule, or vulnerable dependency version.
+- Add a regression check in [verify_part_b.py](../scripts/verify_part_b.py) and let [security.yml](../.github/workflows/security.yml) verify Gitleaks, `pip-audit`, and Trivy.
+- Never run `UPDATE` or `DELETE` on `credit_ledger` - handle any missed refunds using the compensating `incident-refund:` script in [POSTMORTEM.md](POSTMORTEM.md#3-practical-plan-to-find-affected-users--refund-all-312-credits-safely).
 
-## Step 5: Recover Cleanly
-- Ship the patched image with `.\scripts\deploy.ps1` (which automatically checks `smoke.ps1`).
-- Re-run `python scripts/verify_part_a.py` and `python scripts/verify_part_b.py` and watch Grafana for 15 minutes until all alerts turn green.
+## 5. Recover cleanly
+- Ship the patched image with `.\scripts\deploy.ps1` (which runs `smoke.ps1` automatically).
+- Run `python scripts/verify_part_a.py` and `python scripts/verify_part_b.py`, and monitor Grafana for 15 minutes until all alerts return to normal.
 
-## Step 6: Communicate Honestly
-- Post the short timeline and blast radius internally once containment holds.
-- If real customer credits or data were touched, notify affected users plainly with exact times, what happened, and what was refunded - and write a short blameless postmortem within 48 hours.
+## 6. Communicate clearly
+- Post a short summary internally once containment holds (what broke, exact time window, and who/what was affected).
+- If user data or credits were impacted, notify affected users directly with exact timestamps, credits refunded, and what changed, then write a short blameless postmortem within 48 hours.
