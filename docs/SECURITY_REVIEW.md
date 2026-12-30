@@ -29,9 +29,19 @@ Anything Nginx serves to the browser is readable by any visitor or AI agent open
 
 ---
 
-## 3. Findings, Fixes & Before/After Verification
+## 3. Findings Register, Fixes & Before/After Retests
 
-I ran a baseline script first to capture real pre-fix weaknesses ([part_b_before.txt](evidence/part_b_before.txt)), added my security fixes, and verified every fix cleanly ([part_b_after.txt](evidence/part_b_after.txt)).
+I ran a baseline check first to capture pre-fix weaknesses ([part_b_before.txt](evidence/part_b_before.txt)), implemented the fixes below, and retested against the hardened stack ([part_b_after.txt](evidence/part_b_after.txt)).
+
+| ID | Severity | Affected Asset | Before Evidence | Business Impact | Fix & Owner | Retest Result (After) |
+|---|---|---|---|---|---|---|
+| **F-01** | High | Postgres (`accounts`, `jobs`, `credit_ledger`) | App connected as superuser `edxso_admin` (`usesuper=t`), `rowsecurity=f`; 53 users visible without `WHERE` | One missing `WHERE` filter leaks all customer prompts, job statuses, and balances | Added `edxso_app` role (`NOBYPASSRLS`) + `FORCE ROW LEVEL SECURITY` scoped by `app.current_user_id` (Owner: Backend / DB) | **CLOSED** - 0 rows unset; Alice sees only her 15 jobs (0 of Bob's); `DELETE` rejected |
+| **F-02** | High | Edge proxy (`edge/nginx.conf`, `:8080`) | 30/30 rapid `/api/health` hits returned `200`; `/.env` and SQLi returned `200`; CSP header missing | Lets bots scrape data unchecked, probe hidden files, and increases XSS risk | Added `limit_req` (`2r/s` auth, `10r/s` API -> `429`), dotfile/SQLi/XSS/scanner `403` blocks, and strict CSP (Owner: Infra / Edge) | **CLOSED** - 45-hit burst throttled 28 (`429`); `/.env`, `/.git/config`, SQLi, XSS, `sqlmap` all `403`; CSP present |
+| **F-03** | Medium | API (`POST /api/generate`) | Normal creator tokens could submit `simulate_fail_times=2` | Any user could force retries and jam worker capacity deliberately | Set `ALLOW_FAULT_INJECTION=false` by default and restrict `simulate_fail_times > 0` to admins (Owner: Backend) | **CLOSED** - Creator Alice `simulate_fail_times=2` returns `403 Forbidden` |
+| **F-04** | Low | API AuthZ (`/jobs/{id}`, `/admin/overview`) | Tested horizontal IDOR and admin route with Alice and Bob | Unauthorized read of another user's brief or internal ops metrics | Derives `user_id` from JWT `sub`, requires admin role on `/admin/*`, returns `404` on foreign jobs (Owner: Backend) | **PASS** - Alice `/api/admin/overview` -> `403`; Bob -> Alice's job -> `404` |
+| **F-05** | Info | Media storage & local TLS | Local demo returns simulated metadata over HTTP (`:8080`) | Real video renders need encrypted transport and non-public object storage | Production path: TLS + Cloudflare Turnstile + private S3/R2 bucket with `<= 5 min` pre-signed URLs (Owner: Architecture) | **DOCUMENTED** as local free-tier limitation |
+
+### Walkthrough of the fixes and bugs I hit along the way
 
 ### Finding F-01 (High): API connected as Postgres superuser with RLS disabled - CLOSED
 - **Before:** All containers connected as superuser `edxso_admin` (`usesuper = t`), and `rowsecurity` was `f` across `accounts`, `credit_ledger`, `jobs`, and `users`. A single query without a `WHERE user_id = ...` filter exposed all **53 distinct users' jobs**.
@@ -65,7 +75,7 @@ I defined the release-gate rules and implemented them in [security.yml](../.gith
 | Trivy container scan (`CRITICAL` CVEs) on backend & probe images | **BLOCKS RELEASE** (`exit 1`) | Prevents shipping critical OS/library vulnerabilities |
 | Trivy container scan (`HIGH`, `MEDIUM` CVEs) | **WARNS ONLY** (`exit 0`) | Surfaces non-critical distro CVEs for patching without halting hotfixes |
 
-When I pushed the workflow, CI caught two real issues right away: `pip-audit` flagged 36 CVEs in `pyjwt==2.10.1` and `starlette==0.41.3`, and `aquasecurity/trivy-action@0.28.0` wasn't a valid tag format. Upgrading to `fastapi==0.170.4` and `PyJWT==2.15.1` cleared `pip-audit` (`No known vulnerabilities found`), switching to `@v0.36.0` fixed Trivy, and GitHub Actions run `52730320193` passed green across all 3 jobs.
+When I pushed the workflow, CI caught two real issues right away: `pip-audit` flagged 36 CVEs in `pyjwt==2.10.1` and `starlette==0.41.3`, and `aquasecurity/trivy-action@0.28.0` wasn't a valid tag format. Upgrading to `fastapi==0.170.4` and `PyJWT==2.15.1` cleared `pip-audit` (`No known vulnerabilities found`), switching to `@v0.36.0` fixed Trivy, and GitHub Actions went green (`52730320193`, followed by `#5` `52854823649` on `38e3ff8`).
 
 At runtime, [alerts.yml](../observability/alerts.yml) configures `RepeatedAuthFailures`, `EnumerationOrUnauthorizedProbeSpike`, `HighApiRequestVolumeAnomaly`, and `FrontendClientErrorBeaconSpike`. Sending `28` bad-token `401` hits and `28` missing-job `404` probes triggered **`RepeatedAuthFailures`** and **`EnumerationOrUnauthorizedProbeSpike`** live in Prometheus ([prometheus-security-alerts.png](evidence/prometheus-security-alerts.png)). Emergency response steps live in [INCIDENT_RESPONSE_RUNBOOK.md](INCIDENT_RESPONSE_RUNBOOK.md).
 
