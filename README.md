@@ -43,22 +43,31 @@ make smoke
 
 ---
 
-## Measured highlights (Part A)
+## Measured highlights (Part A & Part B)
 
 - **Crash & retry tests (`scripts/verify_part_a.py`):** Verified idempotent replay (`202` + `Idempotent-Replayed: true`), `422` payload mismatch, `404` cross-user isolation, transient retries without double charging, terminal refund, and `SIGKILL` mid-job recovery (`133` reserves = `132` captures + `1` release across all test runs).
 - **50-user `k6` load test (`docs/LOAD_TEST_REPORT.md`):** Scaling from `1 worker × 2 slots` to `4 workers × 4 slots` dropped total queue drain from **`768.66s` (`12m 49s`)** to **`125.09s` (`2m 05s`)** (`6.1×` faster) and oldest queued job wait from **`732.29s`** to **`86.0s`**, with `0%` HTTP failures.
+- **Security hardening & retests (`scripts/verify_part_b.py`):** Migrated app/worker DB role from superuser (`53` users visible without `WHERE`) to least-privilege `edxso_app` with PostgreSQL `FORCE ROW LEVEL SECURITY` (`0` cross-tenant rows, ledger `DELETE` rejected), throttled a `45`-request burst with `28 × 429` + blocked `/.env`/SQLi/XSS/scanner probes (`403`), enforced `ALLOW_FAULT_INJECTION=false` (`403` for creators), and fired `RepeatedAuthFailures` + `EnumerationOrUnauthorizedProbeSpike` live in Prometheus.
 
 ---
 
 ## Docs
 
-- [System Architecture](docs/ARCHITECTURE.md) ([diagram PNG](docs/diagrams/system-architecture.png))
-- [Operations, Deploy, Rollback & Reconciliation Runbook](docs/RUNBOOK.md)
-- [Part A Verification Evidence](docs/PART_A_VERIFICATION.md)
-- [50-User k6 Load Test Report](docs/LOAD_TEST_REPORT.md)
+- **Part A (Architecture & Reliability)**
+  - [System Architecture](docs/ARCHITECTURE.md) ([diagram PNG](docs/diagrams/system-architecture.png))
+  - [Operations, Deploy, Rollback & Reconciliation Runbook](docs/RUNBOOK.md)
+  - [Part A Verification Evidence](docs/PART_A_VERIFICATION.md)
+  - [50-User k6 Load Test Report](docs/LOAD_TEST_REPORT.md)
+- **Part B (AppSec, Postmortem & DevSecOps)**
+  - [Blameless Incident Postmortem & Credit Reconciliation Plan](docs/POSTMORTEM.md)
+  - [Application Security Review, Findings Register & AI Agent Answer](docs/SECURITY_REVIEW.md)
+  - [Security Architecture & Trust Boundaries](docs/diagrams/security-trust-boundaries.png) · [Visual Security Assessment Matrix](docs/diagrams/security-assessment.png)
+  - [Security & Operational Incident Response Runbook](docs/INCIDENT_RESPONSE_RUNBOOK.md)
+  - [DevSecOps Security & Release Gate Workflow](.github/workflows/security.yml)
+  - [Part B Before/After Evidence](docs/evidence/part_b_after.txt) · [Security Alerts Proof](docs/evidence/prometheus-security-alerts.png)
 
 ---
 
 ## AI tool disclosure
 
-AI coding assistance (Gemini / Antigravity) was used to scaffold modules, draft documentation, and write test scripts. All database constraints, `SIGKILL` worker recovery, alert firing (`70.3s`), browser captures, and `k6` before/after benchmarks were executed and verified directly against the live Docker Compose stack.
+AI coding assistance (Gemini / Antigravity) was used to scaffold modules, draft documentation, and write test scripts. All database constraints, `SIGKILL` worker recovery, alert firing (`70.3s`), browser captures, `k6` before/after benchmarks, Part B RLS isolation, Nginx WAF/`429` tests, and live security alerts were executed and verified directly against the live Docker Compose stack.

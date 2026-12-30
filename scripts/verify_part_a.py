@@ -66,6 +66,8 @@ def main() -> None:
 
     _, _, me0 = http_json("GET", f"{base}/api/me", headers={"Authorization": f"Bearer {alice_tok}"})
     start_avail = me0["credits"]["available"]
+    _, _, adm0 = http_json("GET", f"{base}/api/me", headers={"Authorization": f"Bearer {admin_tok}"})
+    admin_start_avail = adm0["credits"]["available"]
 
     # 1. Idempotency replay, 422 payload conflict, and 404 cross-user isolation
     key1 = f"verify-idem-{uuid.uuid4().hex[:8]}"
@@ -107,7 +109,7 @@ def main() -> None:
     assert done1["status"] == "succeeded", done1
     print(f"[PASS] Test A1 (Idempotency + 422 + 404 isolation): job={j1['job_id']}")
 
-    # 2. Transient retry recovery (fails 2x, succeeds on 3rd attempt -> single capture)
+    # 2. Transient retry recovery (fails 2x, succeeds on 3rd attempt -> single capture, admin role bypasses prod fault gate)
     key2 = f"verify-retry-{uuid.uuid4().hex[:8]}"
     c_ret, _, j_ret = http_json(
         "POST",
@@ -119,14 +121,14 @@ def main() -> None:
             "simulated_duration_sec": 2,
             "simulate_fail_times": 2,
         },
-        headers={"Authorization": f"Bearer {alice_tok}", "Idempotency-Key": key2},
+        headers={"Authorization": f"Bearer {admin_tok}", "Idempotency-Key": key2},
     )
     assert c_ret == 202, (c_ret, j_ret)
-    done2 = wait_for_terminal(base, alice_tok, j_ret["job_id"], timeout_sec=60)
+    done2 = wait_for_terminal(base, admin_tok, j_ret["job_id"], timeout_sec=60)
     assert done2["status"] == "succeeded" and done2["attempts"] == 3, done2
     print(f"[PASS] Test A2 (Retries without double charge): job={j_ret['job_id']} attempts={done2['attempts']}")
 
-    # 3. Terminal failure refund (exhausts 3 attempts -> credit released)
+    # 3. Terminal failure refund (exhausts 3 attempts -> credit released, admin role)
     key3 = f"verify-refund-{uuid.uuid4().hex[:8]}"
     c_fail, _, j_fail = http_json(
         "POST",
@@ -138,10 +140,10 @@ def main() -> None:
             "simulated_duration_sec": 1,
             "simulate_fail_times": 3,
         },
-        headers={"Authorization": f"Bearer {alice_tok}", "Idempotency-Key": key3},
+        headers={"Authorization": f"Bearer {admin_tok}", "Idempotency-Key": key3},
     )
     assert c_fail == 202, (c_fail, j_fail)
-    done3 = wait_for_terminal(base, alice_tok, j_fail["job_id"], timeout_sec=60)
+    done3 = wait_for_terminal(base, admin_tok, j_fail["job_id"], timeout_sec=60)
     assert done3["status"] == "failed" and done3["attempts"] == 3, done3
     print(f"[PASS] Test A3 (Permanent failure refund): job={j_fail['job_id']} error={done3['error_message']}")
 
@@ -181,15 +183,21 @@ def main() -> None:
     print(f"[PASS] Test A4 (SIGKILL worker recovery): job={jid4} status={done4['status']} attempts={done4['attempts']}")
 
     _, _, me_end = http_json("GET", f"{base}/api/me", headers={"Authorization": f"Bearer {alice_tok}"})
-    expected_avail = start_avail - 3
+    expected_avail = start_avail - 2
     assert me_end["credits"]["available"] == expected_avail, (me_end["credits"], expected_avail)
     assert me_end["credits"]["reserved"] == 0, me_end["credits"]
+
+    _, _, adm_end = http_json("GET", f"{base}/api/me", headers={"Authorization": f"Bearer {admin_tok}"})
+    assert adm_end["credits"]["available"] == admin_start_avail - 1, (adm_end["credits"], admin_start_avail - 1)
+    assert adm_end["credits"]["reserved"] == 0, adm_end["credits"]
 
     c_adm, _, admin_ov = http_json("GET", f"{base}/api/admin/overview", headers={"Authorization": f"Bearer {admin_tok}"})
     assert c_adm == 200 and admin_ov["ledger_balanced"] is True, (c_adm, admin_ov)
     print(json.dumps({
-        "start_available": start_avail,
-        "end_available": me_end["credits"]["available"],
+        "alice_start_available": start_avail,
+        "alice_end_available": me_end["credits"]["available"],
+        "admin_start_available": admin_start_avail,
+        "admin_end_available": adm_end["credits"]["available"],
         "end_reserved": me_end["credits"]["reserved"],
         "ledger_balanced": admin_ov["ledger_balanced"],
         "job_counts": admin_ov["job_counts"],

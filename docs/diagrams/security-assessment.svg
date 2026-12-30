@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 820" width="1280" height="820" font-family="Segoe UI, system-ui, -apple-system, sans-serif">
+  <defs>
+    <marker id="flow-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="820" fill="#f8fafc"/>
+  <rect x="0" y="0" width="1280" height="72" fill="#0f213b"/>
+  <rect x="0" y="69" width="1280" height="3" fill="#dc2626"/>
+  <text x="36" y="34" fill="#ffffff" font-size="22" font-weight="700">EDXSO AI Content Studio — Visual Security Assessment &amp; Findings Matrix</text>
+  <text x="36" y="55" fill="#cbd5e1" font-size="13">Asset -&gt; Threat -&gt; Control -&gt; Measured Before/After Evidence · Verified Against Local Stack (:8080)</text>
+
+  <!-- KPI Summary Strip -->
+  <rect x="36" y="90" width="286" height="76" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="52" y="112" fill="#991b1b" font-size="11" font-weight="700">F-01 HIGH · CLOSED</text>
+  <text x="52" y="133" fill="#0f213b" font-size="15" font-weight="700">DB Role &amp; Tenant RLS</text>
+  <text x="52" y="153" fill="#047857" font-size="12" font-weight="600">53 users exposed -&gt; 0 cross-tenant rows</text>
+
+  <rect x="342" y="90" width="286" height="76" rx="8" fill="#ffffff" stroke="#dc2626" stroke-width="1.5"/>
+  <text x="358" y="112" fill="#991b1b" font-size="11" font-weight="700">F-02 HIGH · CLOSED</text>
+  <text x="358" y="133" fill="#0f213b" font-size="15" font-weight="700">Edge WAF &amp; Rate Limits</text>
+  <text x="358" y="153" fill="#047857" font-size="12" font-weight="600">28/45 burst -&gt; 429 · /.env &amp; SQLi -&gt; 403</text>
+
+  <rect x="648" y="90" width="286" height="76" rx="8" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+  <text x="664" y="112" fill="#b45309" font-size="11" font-weight="700">F-03 / F-04 · CLOSED &amp; PASS</text>
+  <text x="664" y="133" fill="#0f213b" font-size="15" font-weight="700">Fault Gate, RBAC &amp; IDOR</text>
+  <text x="664" y="153" fill="#047857" font-size="12" font-weight="600">Alice fail/admin -&gt; 403 · Bob IDOR -&gt; 404</text>
+
+  <rect x="954" y="90" width="290" height="76" rx="8" fill="#ffffff" stroke="#0f766e" stroke-width="1.5"/>
+  <text x="970" y="112" fill="#0f766e" font-size="11" font-weight="700">DETECTION &amp; CI GATES · ACTIVE</text>
+  <text x="970" y="133" fill="#0f213b" font-size="15" font-weight="700">Alerts &amp; DevSecOps CI</text>
+  <text x="970" y="153" fill="#047857" font-size="12" font-weight="600">2 Prometheus alerts firing · Gitleaks/Trivy</text>
+
+  <!-- Chain Column Headers -->
+  <rect x="36" y="184" width="250" height="36" rx="6" fill="#1e293b"/>
+  <text x="161" y="207" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">1. ASSET</text>
+  <line x1="288" y1="202" x2="310" y2="202" stroke="#475569" stroke-width="2" marker-end="url(#flow-arr)"/>
+
+  <rect x="316" y="184" width="268" height="36" rx="6" fill="#991b1b"/>
+  <text x="450" y="207" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">2. THREAT &amp; BEFORE BASELINE</text>
+  <line x1="586" y1="202" x2="608" y2="202" stroke="#475569" stroke-width="2" marker-end="url(#flow-arr)"/>
+
+  <rect x="614" y="184" width="286" height="36" rx="6" fill="#1d4ed8"/>
+  <text x="757" y="207" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">3. SECURITY CONTROL APPLIED</text>
+  <line x1="902" y1="202" x2="924" y2="202" stroke="#475569" stroke-width="2" marker-end="url(#flow-arr)"/>
+
+  <rect x="930" y="184" width="314" height="36" rx="6" fill="#047857"/>
+  <text x="1087" y="207" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">4. VERIFIED RETEST EVIDENCE (AFTER)</text>
+
+  <!-- Row 1: PostgreSQL -->
+  <rect x="36" y="232" width="250" height="82" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="50" y="257" fill="#0f213b" font-size="13" font-weight="700">PostgreSQL Tables (F-01)</text>
+  <text x="50" y="278" fill="#334155" font-size="12">accounts, jobs, credit_ledger</text>
+  <text x="50" y="297" fill="#64748b" font-size="11">Tenant balances &amp; prompt records</text>
+
+  <rect x="316" y="232" width="268" height="82" rx="6" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="330" y="257" fill="#991b1b" font-size="13" font-weight="700">Missing WHERE exposes all rows</text>
+  <text x="330" y="278" fill="#7f1d1d" font-size="12">BEFORE: edxso_admin (usesuper=t)</text>
+  <text x="330" y="297" fill="#7f1d1d" font-size="12">rowsecurity=f · 53 users readable</text>
+
+  <rect x="614" y="232" width="286" height="82" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="628" y="257" fill="#1e3a8a" font-size="13" font-weight="700">edxso_app + FORCE RLS</text>
+  <text x="628" y="278" fill="#1e40af" font-size="12">NOSUPERUSER, NOBYPASSRLS role</text>
+  <text x="628" y="297" fill="#1e40af" font-size="12">Scope by app.current_user_id; REVOKE DEL</text>
+
+  <rect x="930" y="232" width="314" height="82" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="944" y="257" fill="#065f46" font-size="13" font-weight="700">CLOSED · Retest Passed</text>
+  <text x="944" y="278" fill="#047857" font-size="12">AFTER: 0 rows unset; Alice=9, Bob=0</text>
+  <text x="944" y="297" fill="#047857" font-size="12">DELETE credit_ledger -&gt; permission denied</text>
+
+  <!-- Row 2: Nginx Edge -->
+  <rect x="36" y="324" width="250" height="82" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="50" y="349" fill="#0f213b" font-size="13" font-weight="700">Edge Proxy (:8080) (F-02)</text>
+  <text x="50" y="370" fill="#334155" font-size="12">/api/auth/*, /api/*, static SPA</text>
+  <text x="50" y="389" fill="#64748b" font-size="11">Cloudflare-equivalent local layer</text>
+
+  <rect x="316" y="324" width="268" height="82" rx="6" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="330" y="349" fill="#991b1b" font-size="13" font-weight="700">Scraping, dotfile &amp; SQLi probes</text>
+  <text x="330" y="370" fill="#7f1d1d" font-size="12">BEFORE: 30/30 rapid hits -&gt; 200 OK</text>
+  <text x="330" y="389" fill="#7f1d1d" font-size="12">/.env -&gt; 200 · SQLi -&gt; 200 · CSP missing</text>
+
+  <rect x="614" y="324" width="286" height="82" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="628" y="349" fill="#1e3a8a" font-size="13" font-weight="700">WAF, Rate Limits &amp; Headers</text>
+  <text x="628" y="370" fill="#1e40af" font-size="12">2r/s auth, 10r/s API -&gt; HTTP 429</text>
+  <text x="628" y="389" fill="#1e40af" font-size="12">403 /.env/sqlmap/SQLi/XSS + strict CSP</text>
+
+  <rect x="930" y="324" width="314" height="82" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="944" y="349" fill="#065f46" font-size="13" font-weight="700">CLOSED · Retest Passed</text>
+  <text x="944" y="370" fill="#047857" font-size="12">AFTER: 45-hit burst -&gt; 17 ok, 28 HTTP 429</text>
+  <text x="944" y="389" fill="#047857" font-size="12">/.env, /.git, SQLi, XSS, sqlmap -&gt; all 403</text>
+
+  <!-- Row 3: FastAPI AuthZ -->
+  <rect x="36" y="416" width="250" height="82" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="50" y="441" fill="#0f213b" font-size="13" font-weight="700">FastAPI AuthZ (F-03, F-04)</text>
+  <text x="50" y="462" fill="#334155" font-size="12">/api/generate, /jobs/{id}, /admin</text>
+  <text x="50" y="481" fill="#64748b" font-size="11">Job creation, admin stats &amp; retries</text>
+
+  <rect x="316" y="416" width="268" height="82" rx="6" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+  <text x="330" y="441" fill="#92400e" font-size="13" font-weight="700">Fault abuse, RBAC &amp; cross-user IDOR</text>
+  <text x="330" y="462" fill="#92400e" font-size="12">Creators could send simulate_fail_times</text>
+  <text x="330" y="481" fill="#92400e" font-size="12">AI browser agents replay admin/job IDs</text>
+
+  <rect x="614" y="416" width="286" height="82" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="628" y="441" fill="#1e3a8a" font-size="13" font-weight="700">JWT Sub Scope &amp; Prod Gate</text>
+  <text x="628" y="462" fill="#1e40af" font-size="12">ALLOW_FAULT_INJECTION=false default</text>
+  <text x="628" y="481" fill="#1e40af" font-size="12">require_admin check · 404 foreign job_id</text>
+
+  <rect x="930" y="416" width="314" height="82" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="944" y="441" fill="#065f46" font-size="13" font-weight="700">CLOSED &amp; PASS · Retest Passed</text>
+  <text x="944" y="462" fill="#047857" font-size="12">Alice simulate_fail_times=2 -&gt; 403</text>
+  <text x="944" y="481" fill="#047857" font-size="12">Alice /admin -&gt; 403 · Bob /jobs/alice -&gt; 404</text>
+
+  <!-- Row 4: Frontend Bundle -->
+  <rect x="36" y="508" width="250" height="82" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="50" y="533" fill="#0f213b" font-size="13" font-weight="700">Frontend Bundle &amp; Secrets</text>
+  <text x="50" y="554" fill="#334155" font-size="12">/index.html, /app.js, /config.js</text>
+  <text x="50" y="573" fill="#64748b" font-size="11">Public SPA configuration &amp; assets</text>
+
+  <rect x="316" y="508" width="268" height="82" rx="6" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="330" y="533" fill="#991b1b" font-size="13" font-weight="700">Secret leaks &amp; localhost drift</text>
+  <text x="330" y="554" fill="#7f1d1d" font-size="12">INC-01: localhost:8000 broke 312 jobs</text>
+  <text x="330" y="573" fill="#7f1d1d" font-size="12">Any agent DevTools reads all shipped JS</text>
+
+  <rect x="614" y="508" width="286" height="82" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="628" y="533" fill="#1e3a8a" font-size="13" font-weight="700">Relative /api + Git/Bundle Guard</text>
+  <text x="628" y="554" fill="#1e40af" font-size="12">Only apiBaseUrl=/api public in config.js</text>
+  <text x="628" y="573" fill="#1e40af" font-size="12">Secrets in .env; Gitleaks + grep gate</text>
+
+  <rect x="930" y="508" width="314" height="82" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="944" y="533" fill="#065f46" font-size="13" font-weight="700">PASS · Bundle &amp; Probe Verified</text>
+  <text x="944" y="554" fill="#047857" font-size="12">leaked_secrets=0 · has_localhost=False</text>
+  <text x="944" y="573" fill="#047857" font-size="12">Probe catches localhost break in 70.3s</text>
+
+  <!-- Row 5: Monitoring & CI/CD -->
+  <rect x="36" y="600" width="250" height="82" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="50" y="625" fill="#0f213b" font-size="13" font-weight="700">CI/CD &amp; SecOps Monitoring</text>
+  <text x="50" y="646" fill="#334155" font-size="12">.github/workflows/security.yml</text>
+  <text x="50" y="665" fill="#64748b" font-size="11">Prometheus alerts + IR Runbook</text>
+
+  <rect x="316" y="600" width="268" height="82" rx="6" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+  <text x="330" y="625" fill="#92400e" font-size="13" font-weight="700">Silent abuse &amp; vulnerable images</text>
+  <text x="330" y="646" fill="#92400e" font-size="12">Brute-force / 404 probes go unseen</text>
+  <text x="330" y="665" fill="#92400e" font-size="12">Unscanned OS/Python dependency CVEs</text>
+
+  <rect x="614" y="600" width="286" height="82" rx="6" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+  <text x="628" y="625" fill="#1e3a8a" font-size="13" font-weight="700">Blocking Gates + 4 Sec Alerts</text>
+  <text x="628" y="646" fill="#1e40af" font-size="12">Blocks: Gitleaks, pip-audit, Trivy CRIT</text>
+  <text x="628" y="665" fill="#1e40af" font-size="12">Warns: Trivy HIGH/MED · 6-step IR Runbook</text>
+
+  <rect x="930" y="600" width="314" height="82" rx="6" fill="#ecfdf5" stroke="#6ee7b7" stroke-width="1.5"/>
+  <text x="944" y="625" fill="#065f46" font-size="13" font-weight="700">ACTIVE · 2 Security Alerts Fired</text>
+  <text x="944" y="646" fill="#047857" font-size="12">FIRING: RepeatedAuthFailures (28x 401)</text>
+  <text x="944" y="665" fill="#047857" font-size="12">+ EnumerationOrUnauthorizedProbe (28x 404)</text>
+
+  <!-- Row connecting arrows (subtle visual cues between Cols) -->
+  <line x1="288" y1="273" x2="313" y2="273" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="586" y1="273" x2="611" y2="273" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="902" y1="273" x2="927" y2="273" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+
+  <line x1="288" y1="365" x2="313" y2="365" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="586" y1="365" x2="611" y2="365" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="902" y1="365" x2="927" y2="365" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+
+  <line x1="288" y1="457" x2="313" y2="457" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="586" y1="457" x2="611" y2="457" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="902" y1="457" x2="927" y2="457" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+
+  <line x1="288" y1="549" x2="313" y2="549" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="586" y1="549" x2="611" y2="549" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="902" y1="549" x2="927" y2="549" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+
+  <line x1="288" y1="641" x2="313" y2="641" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="586" y1="641" x2="611" y2="641" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+  <line x1="902" y1="641" x2="927" y2="641" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#flow-arr)"/>
+
+  <!-- Honest Known Limitations Footer -->
+  <rect x="36" y="702" width="1208" height="96" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="54" y="726" fill="#0f213b" font-size="13" font-weight="700">Documented Scope &amp; Honest Control Limitations (Part B)</text>
+  <text x="54" y="748" fill="#334155" font-size="12">1. Edge controls stop single-IP bursts (429) and known signatures (403); low-and-slow distributed proxy scrapers require Cloudflare Turnstile + account quotas.</text>
+  <text x="54" y="768" fill="#334155" font-size="12">2. Local demo stores synthetic job metadata in PostgreSQL over HTTP (:8080); production adds TLS termination + private S3/R2 buckets with 5-minute signed URLs.</text>
+  <text x="54" y="788" fill="#334155" font-size="12">3. Release gates strictly block secrets (Gitleaks), localhost origins, fixable pip-audit CVEs, and Trivy CRITICAL CVEs; HIGH/MED distro CVEs emit non-blocking warnings.</text>
+</svg>
