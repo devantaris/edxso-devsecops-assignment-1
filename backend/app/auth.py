@@ -18,14 +18,12 @@ _PBKDF2_ITERATIONS = 200_000
 
 
 def hash_password(password: str) -> str:
-    """Hash a password using PBKDF2-HMAC-SHA256 with a random 16-byte salt."""
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), _PBKDF2_ITERATIONS)
     return f"pbkdf2_sha256${_PBKDF2_ITERATIONS}${salt}${dk.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
-    """Verify a password against a stored PBKDF2-HMAC-SHA256 hash in constant time."""
     try:
         algo, iter_str, salt, hex_digest = stored_hash.split("$", 3)
         if algo != "pbkdf2_sha256":
@@ -65,7 +63,6 @@ def decode_access_token(token: str) -> dict[str, Any]:
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ) -> dict[str, Any]:
-    """Authenticate the caller via Bearer JWT and confirm the user still exists."""
     if credentials is None or not credentials.credentials:
         AUTH_FAILURES_TOTAL.labels(reason="missing_token").inc()
         raise HTTPException(
@@ -94,7 +91,6 @@ def get_current_user(
 
 
 def require_admin(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
-    """Enforce admin-only access for operational and reconciliation views."""
     if current_user.get("role") != "admin":
         AUTH_FAILURES_TOTAL.labels(reason="forbidden_admin").inc()
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")

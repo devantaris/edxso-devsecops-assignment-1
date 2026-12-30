@@ -12,15 +12,11 @@ logger = logging.getLogger("edxso.worker")
 
 
 class SimulatedRenderError(RuntimeError):
-    """Simulated transient AI video rendering failure."""
+    pass
 
 
 @celery_app.task(bind=True, name="app.tasks.generate_video")
 def generate_video(self, job_id: str) -> dict:
-    """
-    Simulate 30-90s AI video ad rendering, supporting safe retries and atomic
-    single-settlement credit capture or release.
-    """
     settings = get_settings()
     req_headers = getattr(self.request, "headers", None) or {}
     request_id = req_headers.get("request_id") or getattr(self.request, "id", None)
@@ -66,7 +62,7 @@ def generate_video(self, job_id: str) -> dict:
             extra={"event": "job_started", "attempt": attempt, "duration_ms": duration_sec * 1000},
         )
 
-        # Simulate GPU rendering duration (30-90s by default).
+        # simulated render wait (30-90s default)
         time.sleep(duration_sec)
 
         should_fail = (attempt <= job["simulate_fail_times"]) or (

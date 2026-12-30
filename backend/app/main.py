@@ -115,9 +115,6 @@ async def observability_middleware(request: Request, call_next):
         request_id_ctx.reset(req_token)
 
 
-# ---------------------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------------------
 class RegisterRequest(BaseModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=120)
@@ -143,9 +140,6 @@ class ClientTelemetryError(BaseModel):
     detail: str = Field(default="", max_length=500)
 
 
-# ---------------------------------------------------------------------
-# Health & Metrics
-# ---------------------------------------------------------------------
 @app.get("/api/health")
 def health_check() -> dict[str, Any]:
     db_ok = False
@@ -176,9 +170,6 @@ def metrics() -> Response:
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
-# ---------------------------------------------------------------------
-# Authentication & User Profile
-# ---------------------------------------------------------------------
 @app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest) -> dict[str, Any]:
     email_norm = payload.email.strip().lower()
@@ -286,9 +277,6 @@ def get_me(current_user: dict[str, Any] = Depends(get_current_user)) -> dict[str
     }
 
 
-# ---------------------------------------------------------------------
-# Video Ad Jobs & Credit Ledger
-# ---------------------------------------------------------------------
 @app.post("/api/generate", status_code=status.HTTP_202_ACCEPTED)
 def create_generation_job(
     payload: GenerateRequest,
@@ -353,7 +341,7 @@ def create_generation_job(
             "replayed": True,
         }
 
-    # Publish after DB commit so workers never pick up uncommitted rows.
+    # publish only after commit so workers don't pick up uncommitted rows
     try:
         async_result = celery_app.send_task(
             "app.tasks.generate_video",
@@ -368,7 +356,7 @@ def create_generation_job(
                 )
         GENERATE_REQUESTS_TOTAL.labels(outcome="accepted").inc()
     except Exception:
-        # Job + credit reserve are safely committed; reconciler republishes unpublished jobs.
+        # already saved in postgres; reconciler will pick this up and re-enqueue
         GENERATE_REQUESTS_TOTAL.labels(outcome="broker_fallback").inc()
         logger.exception("Broker unavailable during enqueue; deferred to reconciler")
 
@@ -421,9 +409,6 @@ def get_job_status(job_id: uuid.UUID, current_user: dict[str, Any] = Depends(get
     return job
 
 
-# ---------------------------------------------------------------------
-# Frontend Error Telemetry & Admin Operations
-# ---------------------------------------------------------------------
 @app.post("/api/telemetry/client-error", status_code=status.HTTP_202_ACCEPTED)
 def report_client_error(payload: ClientTelemetryError) -> dict[str, str]:
     CLIENT_TELEMETRY_ERRORS_TOTAL.labels(kind=payload.kind).inc()

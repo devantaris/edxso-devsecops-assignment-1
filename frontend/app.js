@@ -12,7 +12,6 @@
     pollTimer: null,
   };
 
-  // DOM References
   const envBadge = document.getElementById("envBadge");
   const sessionBar = document.getElementById("sessionBar");
   const availCredits = document.getElementById("availCredits");
@@ -69,7 +68,7 @@
         navigator.sendBeacon("/api/telemetry/client-error", new Blob([payload], { type: "application/json" }));
       }
     } catch (_err) {
-      // Telemetry failure must never break UI flow.
+      // ignore beacon errors
     }
   }
 
@@ -407,7 +406,6 @@
     }
   }
 
-  // Event Listeners
   tabLogin.addEventListener("click", () => setAuthMode("login"));
   tabRegister.addEventListener("click", () => setAuthMode("register"));
 
@@ -510,7 +508,6 @@
     }
   });
 
-  // Boot
   renderAuthVisibility();
   if (state.token) {
     idemKeyInput.value = newIdempotencyKey();

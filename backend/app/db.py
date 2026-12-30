@@ -11,7 +11,6 @@ _pool: ConnectionPool | None = None
 
 
 def get_pool() -> ConnectionPool:
-    """Lazily initialize a bounded PostgreSQL connection pool."""
     global _pool
     if _pool is None:
         settings = get_settings()
@@ -35,7 +34,6 @@ def close_pool() -> None:
 
 @contextmanager
 def get_conn() -> Iterator[Connection]:
-    """Yield a pooled Postgres connection, rolling back uncommitted changes on error."""
     with get_pool().connection() as conn:
         try:
             yield conn

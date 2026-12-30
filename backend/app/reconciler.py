@@ -28,7 +28,6 @@ LEDGER_MISMATCH_GAUGE = Gauge("studio_credit_ledger_invariant_mismatch", "Accoun
 
 
 def collect_active_job_ids() -> tuple[int, set[str]]:
-    """Query Celery workers once to find live worker count and actively executing job IDs."""
     inspector = celery_app.control.inspect(timeout=2.0)
     pings = inspector.ping() or {}
     live_workers = len(pings)
@@ -53,7 +52,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
     QUEUE_LENGTH_GAUGE.set(queue_len)
 
     with get_conn() as conn:
-        # 1. Re-publish committed jobs whose broker enqueue failed or stayed null > 15s.
+        # catch committed jobs if the initial redis enqueue failed
         unpublished = conn.execute(
             """
             SELECT id, request_id
@@ -83,7 +82,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
             finally:
                 job_id_ctx.reset(tok)
 
-        # 2. Recover jobs whose worker crashed mid-execution (past expected runtime + grace, and not active).
+        # requeue or release running jobs whose worker died mid-render
         stale_running = conn.execute(
             """
             SELECT id, attempts, max_attempts, request_id
@@ -142,7 +141,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
             finally:
                 job_id_ctx.reset(tok)
 
-        # 3. Expire jobs stuck queued past the maximum queue timeout (default 1 hour).
+        # fail & refund jobs sitting queued longer than the queue timeout
         expired_queued = conn.execute(
             """
             SELECT id
@@ -168,7 +167,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
             finally:
                 job_id_ctx.reset(tok)
 
-        # 4. Keep synthetic probe account funded so synthetic monitoring never runs dry.
+        # keep synthetic probe account funded so probes don't fail on 0 credits
         synth = conn.execute(
             """
             SELECT u.id, a.available
@@ -187,7 +186,7 @@ def reconcile_once(redis_client: redis.Redis) -> None:
                 note="Automatic synthetic probe balance top-up",
             )
 
-        # 5. Update status, oldest-job, 10m failure-rate, and ledger-invariant Prometheus gauges.
+        # export queue, job-rate, and ledger-balance gauges for Prometheus
         status_counts = {"queued": 0, "running": 0, "succeeded": 0, "failed": 0}
         for row in conn.execute("SELECT status, count(*) AS cnt FROM jobs GROUP BY status").fetchall():
             status_counts[row["status"]] = row["cnt"]

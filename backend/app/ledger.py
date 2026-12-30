@@ -7,15 +7,14 @@ from psycopg.types.json import Jsonb
 
 
 class InsufficientCreditsError(Exception):
-    """Raised when an account does not have at least 1 available credit."""
+    pass
 
 
 class IdempotencyConflictError(Exception):
-    """Raised when the same Idempotency-Key is reused with a different request payload."""
+    pass
 
 
 def compute_request_hash(payload: dict[str, Any]) -> str:
-    """Compute a stable SHA-256 digest of normalized request inputs."""
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -33,10 +32,6 @@ def reserve_and_create_job(
     max_attempts: int,
     request_id: str | None,
 ) -> tuple[dict[str, Any], dict[str, int], bool]:
-    """
-    Atomically verify idempotency, reserve 1 credit, insert the job, and record a
-    'reserve' entry in the append-only credit_ledger.
-    """
     req_hash = compute_request_hash(
         {
             "product_name": product_name,
@@ -48,7 +43,7 @@ def reserve_and_create_job(
     )
 
     with conn.transaction():
-        # Serialize concurrent duplicates using the exact same (user_id, idempotency_key).
+        # serialize concurrent bursts using the same idempotency key
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{user_id}:{idempotency_key}",))
 
         existing = conn.execute(
@@ -135,10 +130,6 @@ def _settle_job(
     result_summary: dict[str, Any] | None = None,
     expected_attempt: int | None = None,
 ) -> bool:
-    """
-    Transition a job to a terminal state ('succeeded' or 'failed') and settle its
-    reserved credit exactly once via the append-only credit_ledger unique index.
-    """
     with conn.transaction():
         job = conn.execute(
             "SELECT id, user_id, status, attempts FROM jobs WHERE id = %s FOR UPDATE",
@@ -167,7 +158,7 @@ def _settle_job(
             ),
         )
 
-        # Partial unique index `credit_ledger_one_settlement_per_job` prevents double capture/release.
+        # unique index on credit_ledger prevents settling the same job twice
         ledger_row = conn.execute(
             """
             INSERT INTO credit_ledger (user_id, job_id, entry_type, amount, reference, note)
@@ -216,7 +207,6 @@ def capture_job_credit(
     result_summary: dict[str, Any],
     expected_attempt: int | None = None,
 ) -> bool:
-    """Finalize credit deduction upon successful video generation."""
     return _settle_job(
         conn,
         job_id=job_id,
@@ -236,7 +226,6 @@ def release_job_credit(
     note: str | None = None,
     expected_attempt: int | None = None,
 ) -> bool:
-    """Refund reserved credit back to available balance on terminal failure or reconciliation."""
     return _settle_job(
         conn,
         job_id=job_id,
@@ -249,7 +238,6 @@ def release_job_credit(
 
 
 def grant_credits(conn: Connection, *, user_id: str, amount: int, reference: str, note: str) -> None:
-    """Idempotently grant credits to a user account with an immutable ledger entry."""
     with conn.transaction():
         inserted = conn.execute(
             """

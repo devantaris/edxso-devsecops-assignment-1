@@ -35,7 +35,6 @@ export default function () {
   const vuPad = String(__VU).padStart(2, "0");
   const email = `loadtest-${vuPad}@fictional.edxso.demo`;
 
-  // 1. Authenticate as dedicated fictional user
   const loginRes = http.post(
     `${BASE_URL}/api/auth/login`,
     JSON.stringify({ email, password: DEMO_PASSWORD }),
@@ -50,7 +49,6 @@ export default function () {
   }
   const token = loginRes.json("access_token");
 
-  // 2. Submit async video generation job
   const idemKey = `k6-${__ENV.TEST_RUN_ID || "run"}-vu-${__VU}-${Date.now()}`;
   const jobStart = Date.now();
   const genRes = http.post(
@@ -83,7 +81,6 @@ export default function () {
 
   const jobId = genRes.json("job_id");
 
-  // 3. Poll GET /api/jobs/{id} until terminal state
   for (;;) {
     sleep(POLL_INTERVAL_SEC);
     const pollRes = http.get(`${BASE_URL}/api/jobs/${jobId}`, {

@@ -45,10 +45,6 @@ GENERATE_EVERY_N = int(os.environ.get("PROBE_GENERATE_EVERY_N", "3"))
 
 
 def resolve_frontend_api_base(client: httpx.Client) -> tuple[str, bool]:
-    """
-    Fetch the live frontend HTML and referenced JS assets from the edge proxy,
-    extract the configured API base URL, and detect accidental localhost/127.0.0.1 references.
-    """
     resp = client.get(EDGE_URL)
     resp.raise_for_status()
     html = resp.text

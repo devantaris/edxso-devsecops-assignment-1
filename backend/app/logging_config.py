@@ -11,8 +11,6 @@ user_id_ctx: contextvars.ContextVar[str | None] = contextvars.ContextVar("user_i
 
 
 class StructuredJsonFormatter(logging.Formatter):
-    """Emit one JSON object per log line with correlation IDs for end-to-end tracing."""
-
     def __init__(self, service_name: str) -> None:
         super().__init__()
         self.service_name = service_name
@@ -37,12 +35,11 @@ class StructuredJsonFormatter(logging.Formatter):
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
 
-        # Strip None correlation fields only if not set? Keeping explicit keys makes jq/Loki filtering predictable.
+        # keep null fields explicit so log queries stay predictable
         return json.dumps(payload, default=str)
 
 
 def configure_logging(service_name: str, level: str = "INFO") -> None:
-    """Configure root logger with structured JSON output to stdout."""
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(StructuredJsonFormatter(service_name))
 
