@@ -1,7 +1,7 @@
 .PHONY: up down logs smoke deploy rollback
 
 up:
-	@if [ ! -f .env ]; then echo "Missing .env — copy .env.example to .env first"; exit 1; fi
+	@if [ ! -f .env ]; then echo "Missing .env - copy .env.example to .env first"; exit 1; fi
 	docker compose up -d --build
 
 down:

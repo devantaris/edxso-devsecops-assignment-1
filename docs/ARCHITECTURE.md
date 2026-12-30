@@ -1,6 +1,6 @@
 # How the System Works (Part A Architecture)
 
-Instead of making the user's browser wait 1–5 minutes for a video render, we split the job into small, safe steps across containers. The credit rules here come straight from my **LedgerSwitch** project: *never trust app memory when money or credits are moving—let the database enforce the rules.*
+Instead of making the user's browser wait 1–5 minutes for a video render, we split the job into small, safe steps across containers. The credit rules here come straight from my **LedgerSwitch** project: *never trust app memory when money or credits are moving - let the database enforce the rules.*
 
 ---
 

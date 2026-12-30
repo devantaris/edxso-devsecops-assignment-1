@@ -91,9 +91,9 @@ Live runtime alerts in [alerts.yml](../observability/alerts.yml) watch for attac
 Think of an AI browser agent like a super-fast user who has **Chrome DevTools open at all times**:
 
 1. **How to check what they can SEE:**
-   Remember that every byte sent to the browser—HTML, CSS, `/config.js`, JS bundles, DOM text, error messages, and API responses—is visible. We check this by opening Network DevTools/HAR logs as an unauthenticated visitor, grepping bundles for internal hostnames or secrets (`Gitleaks`), and testing `/.env` or `/.git`.
+   Remember that every byte sent to the browser - HTML, CSS, `/config.js`, JS bundles, DOM text, error messages, and API responses - is visible. We check this by opening Network DevTools/HAR logs as an unauthenticated visitor, grepping bundles for internal hostnames or secrets (`Gitleaks`), and testing `/.env` or `/.git`.
 2. **How to check what they can ACCESS:**
-   Unlike a dumb `curl` loop, an AI browser agent clicks UI elements, fills forms, and replays authenticated fetches from JS. We test every API route across 4 states—anonymous, Creator A (`Alice`), Creator B (`Bob`), and `Admin`—and tamper payload fields (`simulate_fail_times`, foreign `job_id`s), plus query Postgres directly without `WHERE`.
+   Unlike a dumb `curl` loop, an AI browser agent clicks UI elements, fills forms, and replays authenticated fetches from JS. We test every API route across 4 states - anonymous, Creator A (`Alice`), Creator B (`Bob`), and `Admin` - and tamper payload fields (`simulate_fail_times`, foreign `job_id`s), plus query Postgres directly without `WHERE`.
 3. **How to check what they can EXTRACT:**
    Separate safe public info (`/api` path, public landing copy) from damage: other creators' prompts/videos (`IDOR`), admin counts (`RBAC`), dotfile configs, bulk scraping of demo content, or silently burning paid GPU/credit quota.
 4. **Controls that actually cut the risk:**

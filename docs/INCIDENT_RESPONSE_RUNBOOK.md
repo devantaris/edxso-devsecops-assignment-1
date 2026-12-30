@@ -26,7 +26,7 @@ A quick 6-step field guide when a security alert fires (`RepeatedAuthFailures`, 
 
 ## Step 4: Fix the Root Cause
 - Patch the code, Nginx rule, or Postgres RLS policy, add a regression check in [verify_part_b.py](../scripts/verify_part_b.py), and let GitHub Actions (`Gitleaks`, `pip-audit`, `Trivy`) scan it.
-- Never `UPDATE` or `DELETE` rows in `credit_ledger`—always fix imbalances with the compensating `incident-refund:` script in [POSTMORTEM.md](POSTMORTEM.md#3-practical-plan-to-find-the-312-users--refund-safely).
+- Never `UPDATE` or `DELETE` rows in `credit_ledger` - always fix imbalances with the compensating `incident-refund:` script in [POSTMORTEM.md](POSTMORTEM.md#3-practical-plan-to-find-the-312-users--refund-safely).
 
 ## Step 5: Recover Cleanly
 - Ship the patched image with `.\scripts\deploy.ps1` (which automatically checks `smoke.ps1`).
@@ -34,4 +34,4 @@ A quick 6-step field guide when a security alert fires (`RepeatedAuthFailures`, 
 
 ## Step 6: Communicate Honestly
 - Post the short timeline and blast radius internally once containment holds.
-- If real customer credits or data were touched, notify affected users plainly with exact times, what happened, and what was refunded—and write a short blameless postmortem within 48 hours.
+- If real customer credits or data were touched, notify affected users plainly with exact times, what happened, and what was refunded - and write a short blameless postmortem within 48 hours.

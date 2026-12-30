@@ -7,12 +7,12 @@ Here is what we tested step by step against the running Docker Compose stack (`h
 ## Story 1: Credit Safety, Retries & Killing a Worker Mid-Job ([verify_part_a.py](../scripts/verify_part_a.py))
 
 1. **Duplicate clicks & isolation (`Test A1`):**
-   We sent the same `POST /api/generate` twice with the same `Idempotency-Key`. The second request returned `202` with `idempotent-replayed: true` and the exact same `job_id`—only **1** credit moved. Sending a changed payload with the same key returned `422`. When `bob` tried `GET /api/jobs/{alice_job_id}`, the API returned `404` so he couldn't even confirm Alice's job existed.
+   We sent the same `POST /api/generate` twice with the same `Idempotency-Key`. The second request returned `202` with `idempotent-replayed: true` and the exact same `job_id` - only **1** credit moved. Sending a changed payload with the same key returned `422`. When `bob` tried `GET /api/jobs/{alice_job_id}`, the API returned `404` so he couldn't even confirm Alice's job existed.
 2. **Temporary glitches (`Test A2`):**
    We submitted a job told to fail twice (`simulate_fail_times: 2`). It failed twice, retried with backoff, and succeeded on attempt `3` with exactly **1** `'capture'` ledger entry.
 3. **Permanent failure refund (`Test A3`):**
    We submitted a job told to fail `3` times. Once it hit max retries, the worker marked it `failed` and refunded the credit back to `available` (`'release'`).
-4. **Pulling the plug mid-job (`Test A4` — `SIGKILL` recovery):**
+4. **Pulling the plug mid-job (`Test A4` - `SIGKILL` recovery):**
    We started a 10-second job, waited until its status hit `running`, and ran `docker compose kill -s SIGKILL worker` mid-render, then started the workers back up. Here is the actual JSON log trail showing the same `request_id` from Edge all the way through recovery:
    ```json
    {"service": "edxso-studio-api", "message": "Video generation job queued", "request_id": "169c586ffbdd6c0155b58ebe3bd8f918", "job_id": "f5326e61-5e6c-4293-9642-b31aad0d7f30", "event": "job_queued"}
@@ -21,7 +21,7 @@ Here is what we tested step by step against the running Docker Compose stack (`h
    {"service": "edxso-studio-worker", "message": "Worker started video generation", "job_id": "f5326e61-5e6c-4293-9642-b31aad0d7f30", "event": "job_started", "attempt": 2}
    {"service": "edxso-studio-worker", "message": "Video generation succeeded", "job_id": "f5326e61-5e6c-4293-9642-b31aad0d7f30", "event": "job_succeeded", "attempt": 2}
    ```
-   We re-ran `verify_part_a.py` again after adding all Part B security hardening (`fc937ff` baseline)—all 4 tests passed cleanly with `end_reserved: 0` and `ledger_balanced: true`.
+   We re-ran `verify_part_a.py` again after adding all Part B security hardening (`fc937ff` baseline) - all 4 tests passed cleanly with `end_reserved: 0` and `ledger_balanced: true`.
 
 ---
 

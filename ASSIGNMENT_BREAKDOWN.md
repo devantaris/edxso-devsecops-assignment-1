@@ -1,7 +1,7 @@
-# EDXSO Assignment 1 — Plain-English Breakdown
+# EDXSO Assignment 1 - Plain-English Breakdown
 
 > Source: `EDXSO _ DevOps Engineer Intern _ Assignment 1.pdf` (5 pages)
-> Note: Although the filename says *DevOps Engineer Intern*, the PDF itself is titled **EDXSO — DevSecOps & Product Security Intern · Assignment 1 (Level 1 — Difficult): Production Readiness, Security & IP Protection**.
+> Note: Although the filename says *DevOps Engineer Intern*, the PDF itself is titled **EDXSO - DevSecOps & Product Security Intern · Assignment 1 (Level 1 - Difficult): Production Readiness, Security & IP Protection**.
 
 Here is the entire assignment broken down **section by section in plain English**, translating technical terms into real-life equivalents.
 
@@ -14,11 +14,11 @@ Here is the entire assignment broken down **section by section in plain English*
 - **Your job in this assignment:** Prove you can do two things at once:
   1. **Keep the app running smoothly** when lots of people use it (DevOps).
   2. **Keep hackers, bots, and nosey users out** so they can't steal user data, waste credits, or copy the company's secret sauce (Security & IP Protection).
-- **Important note on wording:** "IP protection" here means *Intellectual Property* — protecting the company's private prompts, workflows, business rules, and code so competitors or AI scrapers can't copy them.
+- **Important note on wording:** "IP protection" here means *Intellectual Property* - protecting the company's private prompts, workflows, business rules, and code so competitors or AI scrapers can't copy them.
 
 ### The Challenge (the core problem)
 Imagine a pizza shop where making a pizza takes 5 minutes.
-- Right now, when a customer orders, the cashier **stands there frozen for 5 minutes** waiting for the pizza before taking the next order. If the phone line hangs up after 30 seconds, the order fails — **and the shop still keeps the customer's money.**
+- Right now, when a customer orders, the cashier **stands there frozen for 5 minutes** waiting for the pizza before taking the next order. If the phone line hangs up after 30 seconds, the order fails - **and the shop still keeps the customer's money.**
 - Worse, there is **no CCTV camera or alarm** in the shop, so nobody notices orders are failing until customers complain.
 - And some recipes (business logic/prompts) might be sitting on the counter where anyone can read them.
 
@@ -33,20 +33,20 @@ Read this timeline like a detective story:
 - **10:20 AM:** New users can still sign up fine, **but clicking "Generate Video" fails for everyone.** Worst part: **it still steals their credits.**
 - **12:40 PM (2+ hours later!):** Nobody on the team noticed! The team only finds out because a **customer texts them on WhatsApp** to complain.
 - **1:30 PM:** A developer checks and realizes the live website is accidentally trying to talk to `http://localhost:8000/api`.
-  - *Plain English:* `localhost` means "my own laptop." So the developer shipped code that tells *every customer's browser* to ask *their own computer* to make the video — which obviously fails because the server isn't on the customer's laptop!
+  - *Plain English:* `localhost` means "my own laptop." So the developer shipped code that tells *every customer's browser* to ask *their own computer* to make the video - which obviously fails because the server isn't on the customer's laptop!
 - **2:10 PM (4 hours total outage!):** They manually put the old version back up. **312 videos failed**, and **none of those people got their credits refunded yet.**
 
 > **One more note on Page 1:** You can use AI tools, *but* you have to honestly write down which tool you used, what you used it for, and what you checked yourself.
 
 ---
 
-# Page 2: Part A — Production DevOps (Making It Reliable)
+# Page 2: Part A - Production DevOps (Making It Reliable)
 
 ## Task 1: Background job queue
 *Plain English:* Fix the "frozen cashier" problem using a **ticket system**.
 1. **"Build a minimal web app so `POST /api/generate` creates a job and returns a job ID immediately."**
    - You build a small fake AI Video Studio website (it doesn't have to actually make real AI videos).
-   - When a user clicks "Generate", the server immediately hands back a ticket number (like `"Job #123 — we're working on it!"`) in a fraction of a second instead of making the user wait 5 minutes.
+   - When a user clicks "Generate", the server immediately hands back a ticket number (like `"Job #123 - we're working on it!"`) in a fraction of a second instead of making the user wait 5 minutes.
 2. **"Use a separate worker container and a queue (Redis + Celery/RQ/BullMQ). Simulate generation with a 30–90 second sleep."**
    - Think of **Redis / queue** as a *ticket rail* in a restaurant kitchen.
    - Think of the **worker** as the *cook* in the back running in its own separate box (container). It grabs tickets off the rail one by one.
@@ -107,7 +107,7 @@ Read this timeline like a detective story:
 
 ---
 
-# Page 3: Part B — Application Security & IP Protection (Defending It)
+# Page 3: Part B - Application Security & IP Protection (Defending It)
 
 ## Task 5: Incident postmortem (2–4 pages)
 *Plain English:* Write a professional "what went wrong and how do we stop it happening again?" report for the Friday `localhost:8000` incident.
@@ -128,7 +128,7 @@ Read this timeline like a detective story:
 3. **"Test authentication and authorization."**
    - **Authentication** = *Who are you?* (logging in).
    - **Authorization** = *What are you allowed to touch?*
-   - Test with two fake users (Alice and Bob): Can Alice change the job ID in the URL to peek at **Bob's video job** or credits? Can a normal user call an **admin-only endpoint**? If yes, that's a classic bug (IDOR / broken access control) — fix it and prove the fix worked!
+   - Test with two fake users (Alice and Bob): Can Alice change the job ID in the URL to peek at **Bob's video job** or credits? Can a normal user call an **admin-only endpoint**? If yes, that's a classic bug (IDOR / broken access control) - fix it and prove the fix worked!
 4. **"Audit database permissions and Row Level Security (RLS), storage access, and object-level auth."**
    - Does your app connect to the database with a super-admin password, or a limited account (*least privilege* = only what it needs)?
    - If you use Postgres (or Supabase), use **RLS** (a database-level lock ensuring Alice's login can literally only read Alice's rows, even if the API code has a bug).
@@ -138,7 +138,7 @@ Read this timeline like a detective story:
    - **WAF (Web Application Firewall):** Blocks known sketchy attack patterns (like SQL injection).
    - **Rate limiting:** Stops one person from hammering a button 1,000 times a minute.
    - **Bot challenge:** Checks if the visitor is a real human browser or a simple script (e.g., Turnstile / JS check).
-   - *Free option:* You can put Cloudflare free tier in front of a free deployed demo, **or** configure an equivalent local edge proxy (like Nginx/Caddy with rate limiting + WAF rules/headers/bot rules) — and be honest about the difference and what these controls **cannot** stop (for example, a slow, logged-in attacker using a real browser, or a bug in your own API permissions).
+   - *Free option:* You can put Cloudflare free tier in front of a free deployed demo, **or** configure an equivalent local edge proxy (like Nginx/Caddy with rate limiting + WAF rules/headers/bot rules) - and be honest about the difference and what these controls **cannot** stop (for example, a slow, logged-in attacker using a real browser, or a bug in your own API permissions).
 6. **"Run a controlled scraping test against your own demo content."**
    - Write a harmless script that rapidly requests your demo app's pages/API (like a bot trying to scrape everything).
    - Show that your app **detects and slows/blocks it** (e.g., HTTP `429 Too Many Requests`, alert firing, logs showing the bot).
@@ -151,8 +151,8 @@ Read this timeline like a detective story:
 2. **Secret scanning:** Automatically scan your repo to catch accidentally committed passwords/keys (e.g., `gitleaks`).
 3. **Container image scanning:** Automatically scan your Docker image for outdated/vulnerable software inside it (e.g., `Trivy`).
 4. **CI/CD security gates:** Wire these scans into GitHub Actions, and clearly write down:
-   - What **BLOCKS** a release (red stop sign — e.g., leaked secret, critical CVE, `localhost` URL in prod config).
-   - What only prints a **WARNING** (yellow caution — e.g., low-severity dependency update).
+   - What **BLOCKS** a release (red stop sign - e.g., leaked secret, critical CVE, `localhost` URL in prod config).
+   - What only prints a **WARNING** (yellow caution - e.g., low-severity dependency update).
 5. **At least 2 security alerts:** Configure alerts for sketchy activity, such as:
    - Lots of failed logins / `401`/`403` unauthorized attempts.
    - Sudden weird spike in API calls (possible scraper/bot).

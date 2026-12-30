@@ -51,7 +51,7 @@ Adapted from the candidate's `LedgerSwitch` payment-switch architecture: unlike 
 ## Product Principles
 
 1. **Never lose or double-charge a credit:** Reserve atomically, capture strictly once on verified success, and release on failure.
-2. **Make async state legible:** Creators always see whether a job is queued, running, retrying, succeeded, or refunded—and why.
+2. **Make async state legible:** Creators always see whether a job is queued, running, retrying, succeeded, or refunded - and why.
 3. **Minimalist clarity over chrome:** Keep the brief submission, queue tracker, and credit ledger readable at a glance.
 4. **Honest demo boundaries:** Clearly distinguish simulated renders and fictional accounts from production claims.
 

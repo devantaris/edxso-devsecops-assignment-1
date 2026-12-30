@@ -168,6 +168,6 @@
   "schemaVersion": 39,
   "tags": ["edxso", "devsecops", "studio"],
   "time": { "from": "now-30m", "to": "now" },
-  "title": "EDXSO AI Studio — Production Operations",
+  "title": "EDXSO AI Studio - Production Operations",
   "uid": "edxso-studio-ops"
 }

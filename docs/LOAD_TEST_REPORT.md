@@ -1,4 +1,4 @@
-# Task 4 — 50-User k6 Load Test Story (Before & After)
+# Task 4 - 50-User k6 Load Test Story (Before & After)
 
 All numbers below come directly from running [generate_load.js](../load-tests/k6/generate_load.js) via [run_load_test.py](../scripts/run_load_test.py) against our live Docker stack (`http://localhost:8080`). Nothing is extrapolated.
 
@@ -12,16 +12,16 @@ All numbers below come directly from running [generate_load.js](../load-tests/k6
 
 ---
 
-## Part 1 — Running it small first (`1 worker × 2 slots`) to see what breaks
+## Part 1 - Running it small first (`1 worker × 2 slots`) to see what breaks
 
 Conventional guesses often worry about database locks or HTTP timeouts first. So I started deliberately small with **1 Celery worker holding 2 slots** (`2` videos rendering at a time) and hit it with all 50 users at once:
 
 - **What did NOT break:** FastAPI accepted every single `POST /api/generate` cleanly (`0%` HTTP errors across `6,762` requests, `942.3 ms` p95 during the initial 50-user login/reserve burst).
-- **What BROKE first:** The queue backed up immediately. With only `2` slots handling `50` concurrent 30s jobs, **all 50 piled into Redis**, the oldest job sat waiting **`732.29 seconds` (`12.2 min`)**—blowing past our `5-minute` SLA—and the whole batch took **`768.66s` (`12m 49s`)** to finish.
+- **What BROKE first:** The queue backed up immediately. With only `2` slots handling `50` concurrent 30s jobs, **all 50 piled into Redis**, the oldest job sat waiting **`732.29 seconds` (`12.2 min`)** - blowing past our `5-minute` SLA - and the whole batch took **`768.66s` (`12m 49s`)** to finish.
 
 ---
 
-## Part 2 — Scaling the bottleneck (`4 workers × 4 slots = 16 slots`) and re-running
+## Part 2 - Scaling the bottleneck (`4 workers × 4 slots = 16 slots`) and re-running
 
 Next, I kept the exact same 50-user workload and scaled the worker pool from `2` slots up to `16` slots (`docker compose up -d --scale worker=4`, 4 concurrency each).
 

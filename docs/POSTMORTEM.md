@@ -1,4 +1,4 @@
-# Incident Postmortem — INC-2026-FICTIONAL-01: Production Frontend Calling `localhost:8000`
+# Incident Postmortem - INC-2026-FICTIONAL-01: Production Frontend Calling `localhost:8000`
 
 > **Note:** Fictional incident from the EDXSO assessment brief, written as a blameless timeline plus our target credit-refund and prevention plan.
 
@@ -8,24 +8,24 @@
 
 ## 1. The Story of Friday Morning (Step by Step)
 
-### `10:05 IST` — A manual upload looks fine at first
-Someone uploads a new frontend bundle manually—no automated CI check, no staging test, no post-deploy smoke test. The page loads with `HTTP 200`, so nobody worries.
+### `10:05 IST` - A manual upload looks fine at first
+Someone uploads a new frontend bundle manually - no automated CI check, no staging test, no post-deploy smoke test. The page loads with `HTTP 200`, so nobody worries.
 
-### `10:20 IST` — New users sign up fine, every Generate click breaks silently
+### `10:20 IST` - New users sign up fine, every Generate click breaks silently
 Fifteen minutes later, sign-ups and dashboards still work. Yet **every click on "Generate Video" fails in the customer's browser.**
 
-Why? The uploaded bundle pointed to `http://localhost:8000/api`. So every customer's laptop tried asking *port 8000 on their own computer* to make the video—which failed right away. Even worse, **credits still got subtracted**. Wait—how can credits vanish if the request never reached `/api/generate`? Only if credits were deducted separately on the client/billing side before the render ever succeeded (an assumption our new design eliminates completely).
+Why? The uploaded bundle pointed to `http://localhost:8000/api`. So every customer's laptop tried asking *port 8000 on their own computer* to make the video - which failed right away. Even worse, **credits still got subtracted**. Wait - how can credits vanish if the request never reached `/api/generate`? Only if credits were deducted separately on the client/billing side before the render ever succeeded (an assumption our new design eliminates completely).
 
-### `10:20 – 12:40 IST` — Two hours of total silence on monitors
+### `10:20 – 12:40 IST` - Two hours of total silence on monitors
 Inside EDXSO, every dashboard looks calm. Because browsers called `localhost:8000`, **zero broken traffic hit our backend servers**, so API `5xx` errors stayed at `0%`. Sign-ups kept going up, masking the outage.
 
-### `12:40 IST` — First alarm comes from WhatsApp
+### `12:40 IST` - First alarm comes from WhatsApp
 Two hours and thirty-five minutes later, a paying customer messages **WhatsApp** saying Generate is broken and their credits are gone. That is how the team finds out about a SEV-1 outage.
 
-### `13:30 IST` — Fifty minutes of checking the backend before opening DevTools
+### `13:30 IST` - Fifty minutes of checking the backend before opening DevTools
 With no client error beacons or origin probe, engineers spend ~50 minutes ruling out backend and database issues until someone checks Chrome DevTools on the live site and spots requests going to `localhost:8000`.
 
-### `14:10 IST` — Manual rollback stops the bleeding
+### `14:10 IST` - Manual rollback stops the bleeding
 They upload the previous frontend bundle. Video generation recovers right away after **4h 05m**, leaving **312 users** waiting for refunds.
 
 ---

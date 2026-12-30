@@ -159,7 +159,7 @@
   }
 
   function shortId(id) {
-    if (!id) return "—";
+    if (!id) return "-";
     const s = String(id);
     return s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s;
   }

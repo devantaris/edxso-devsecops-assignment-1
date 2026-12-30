@@ -64,7 +64,7 @@ def main() -> None:
     http_req("GET", f"{base}/api/me", headers={"Authorization": "Bearer prime.invalid.token"})
 
     # 1. Database least privilege & RLS retest
-    log("=== AFTER: Fix 1 — DB Least Privilege & Row Level Security ===")
+    log("=== AFTER: Fix 1 - DB Least Privilege & Row Level Security ===")
     _, out_role = psql_as_app(
         env,
         "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;",
@@ -107,7 +107,7 @@ def main() -> None:
     assert rc_del != 0
 
     # 2. Edge hardening, WAF, dotfile block, CSP & controlled scraping test
-    log("\n=== AFTER: Fix 2 — Edge WAF, Headers & Controlled Scraping ===")
+    log("\n=== AFTER: Fix 2 - Edge WAF, Headers & Controlled Scraping ===")
     c_root, h_root, _ = http_req("GET", f"{base}/")
     log(f"GET / -> {c_root}")
     log(f"Content-Security-Policy -> {h_root.get('content-security-policy')}")
@@ -139,7 +139,7 @@ def main() -> None:
     assert throttled_cnt > 0, f"Expected 429 throttling, got {burst_codes}"
 
     # 3. Auth, RBAC, fault-injection gate & bundle audit
-    log("\n=== AFTER: Fix 3 — RBAC, Object Isolation, Fault-Injection Gate & Bundle Audit ===")
+    log("\n=== AFTER: Fix 3 - RBAC, Object Isolation, Fault-Injection Gate & Bundle Audit ===")
     time.sleep(2)
     _, _, alice_login_raw = http_req("POST", f"{base}/api/auth/login", {"email": "alice@fictional.edxso.demo", "password": pw})
     alice_tok = json.loads(alice_login_raw)["access_token"]

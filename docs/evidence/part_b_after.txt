@@ -1,4 +1,4 @@
-=== AFTER: Fix 1 — DB Least Privilege & Row Level Security ===
+=== AFTER: Fix 1 - DB Least Privilege & Row Level Security ===
 rolname  | rolsuper | rolbypassrls 
 -----------+----------+--------------
  edxso_app | f        | f
@@ -22,13 +22,13 @@ BEGIN
 
  alice_jobs_visible | distinct_users_visible_to_alice | bobs_jobs_visible_to_alice 
 --------------------+---------------------------------+----------------------------
-                  9 |                               1 |                          0
+                 15 |                               1 |                          0
 (1 row)
 
 COMMIT
 DELETE credit_ledger as edxso_app -> exit=1 msg=ERROR:  permission denied for table credit_ledger
 
-=== AFTER: Fix 2 — Edge WAF, Headers & Controlled Scraping ===
+=== AFTER: Fix 2 - Edge WAF, Headers & Controlled Scraping ===
 GET / -> 200
 Content-Security-Policy -> default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';
 X-Frame-Options -> DENY
@@ -39,10 +39,10 @@ XSS query probe -> 403 (expected 403)
 Scanner UA (sqlmap) -> 403 (expected 403)
 Controlled scraping burst (45 rapid requests): 200=17, 429_throttled=28
 
-=== AFTER: Fix 3 — RBAC, Object Isolation, Fault-Injection Gate & Bundle Audit ===
+=== AFTER: Fix 3 - RBAC, Object Isolation, Fault-Injection Gate & Bundle Audit ===
 Creator Alice -> GET /api/admin/overview -> 403 (expected 403)
 Creator Alice -> simulate_fail_times=2 -> 403 (expected 403)
-Bob -> GET /api/jobs/c1f3ae7c-5b00-4f4b-85e6-88455fedc990 -> 404 (expected 404)
+Bob -> GET /api/jobs/49e3b7e1-4cd3-46e7-8f48-a28d697a5b2f -> 404 (expected 404)
 Frontend bundle audit -> leaked_secrets=0 has_localhost=False
 
 === AFTER: Triggering Security Alerts (RepeatedAuthFailures + EnumerationOrUnauthorizedProbeSpike) ===

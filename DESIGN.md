@@ -111,7 +111,7 @@ Restrained light editorial palette where deep navy carries authority, cobalt mar
 
 ## Elevation & Depth
 
-Flat tonal and border separation only—zero drop shadows. Work panes sit on `#ffffff` against `#f8fafc` using full `1px solid #cbd5e1` rules (`#e2e8f0` for internal rows).
+Flat tonal and border separation only - zero drop shadows. Work panes sit on `#ffffff` against `#f8fafc` using full `1px solid #cbd5e1` rules (`#e2e8f0` for internal rows).
 
 ## Shapes
 

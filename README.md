@@ -1,6 +1,6 @@
 # EDXSO AI Content Studio
 
-An async AI video-ad studio and credit system built for **EDXSO — DevSecOps & Product Security Intern (Assignment 1)**. All seeded accounts (`@fictional.edxso.demo`) and 30–90s video renders are synthetic test data.
+An async AI video-ad studio and credit system built for **EDXSO - DevSecOps & Product Security Intern (Assignment 1)**. All seeded accounts (`@fictional.edxso.demo`) and 30–90s video renders are synthetic test data.
 
 ---
 
@@ -8,7 +8,7 @@ An async AI video-ad studio and credit system built for **EDXSO — DevSecOps & 
 
 The brief starts with two real problems:
 1. A video render takes **1–5 minutes**, so if the web request waits for it, HTTP connections time out and users lose paid credits.
-2. In the fictional Friday incident, someone shipped `http://localhost:8000/api` in the frontend. `5xx` API metrics stayed at `0%` because requests never even left the user's laptop—yet **312 generations failed** and customers had to message WhatsApp before anyone noticed.
+2. In the fictional Friday incident, someone shipped `http://localhost:8000/api` in the frontend. `5xx` API metrics stayed at `0%` because requests never even left the user's laptop - yet **312 generations failed** and customers had to message WhatsApp before anyone noticed.
 
 So every piece of this repo focuses on two simple questions:
 - **How do we make sure no user ever gets double-charged or loses credits on a crash?**
@@ -56,13 +56,13 @@ make smoke
 
 ## Read the docs (short, plain-English guides)
 
-**Part A — Reliability, Monitoring & Load Testing**
+**Part A - Reliability, Monitoring & Load Testing**
 - [How the Architecture Fits Together](docs/ARCHITECTURE.md) ([diagram](docs/diagrams/system-architecture.png))
 - [Part A Tests & Live Crash Proof](docs/PART_A_VERIFICATION.md)
 - [50-User k6 Load Test Story](docs/LOAD_TEST_REPORT.md)
 - [Setup, Deploy & Rollback Runbook](docs/RUNBOOK.md)
 
-**Part B — Postmortem, Security & DevSecOps**
+**Part B - Postmortem, Security & DevSecOps**
 - [Friday Outage Postmortem & Refund Plan](docs/POSTMORTEM.md)
 - [Security Review, Fixes & AI Agent Answer](docs/SECURITY_REVIEW.md)
 - [Security Diagrams: Trust Boundaries](docs/diagrams/security-trust-boundaries.png) · [Visual Assessment](docs/diagrams/security-assessment.png)

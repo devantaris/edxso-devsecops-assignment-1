@@ -1,5 +1,5 @@
 -- =====================================================================
--- EDXSO AI Content Studio Demo — Core Schema & Credit Ledger Invariants
+-- EDXSO AI Content Studio Demo - Core Schema & Credit Ledger Invariants
 -- Credit safety architecture adapted from the candidate's LedgerSwitch
 -- project (append-only ledger, partial unique settlement index, atomic
 -- idempotent state transitions).

@@ -14,7 +14,7 @@
   <!-- Top Banner -->
   <rect x="0" y="0" width="1280" height="72" fill="#0f213b"/>
   <rect x="0" y="69" width="1280" height="3" fill="#1d4ed8"/>
-  <text x="40" y="34" fill="#ffffff" font-size="22" font-weight="700">EDXSO AI Content Studio — System Architecture (Part A)</text>
+  <text x="40" y="34" fill="#ffffff" font-size="22" font-weight="700">EDXSO AI Content Studio - System Architecture (Part A)</text>
   <text x="40" y="55" fill="#cbd5e1" font-size="13">Asynchronous Job Queue · LedgerSwitch Credit Escrow · Isolated Data Plane · Observability &amp; Synthetic Probe</text>
 
   <!-- Network Zone: Public / Edge -->
