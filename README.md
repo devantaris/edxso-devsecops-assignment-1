@@ -1,73 +1,76 @@
 # EDXSO AI Content Studio
 
-Async video-ad generation studio and credit ledger built for **EDXSO — DevSecOps & Product Security Intern (Assignment 1)**. All seeded accounts (`@fictional.edxso.demo`) and 30–90s video renders are synthetic test data.
-
-Every design choice centers on two failure modes from the brief: requests timing out before a 1–5 minute render finishes, and users losing credits or leaking data when something goes wrong.
+An async AI video-ad studio and credit system built for **EDXSO — DevSecOps & Product Security Intern (Assignment 1)**. All seeded accounts (`@fictional.edxso.demo`) and 30–90s video renders are synthetic test data.
 
 ---
 
-## How it works
+## Why I built it this way
 
-1. **Async jobs (`POST /api/generate` → `202 Accepted`):**
-   FastAPI reserves 1 credit and records the job in PostgreSQL first, then enqueues the job ID onto Redis for Celery workers (`acks_late=True`, `worker_prefetch_multiplier=1`). Clients poll `GET /api/jobs/{id}`, which returns `404` if the job belongs to another user.
-2. **Credit escrow & append-only ledger (adapted from `LedgerSwitch`):**
-   Credit handling follows the same invariants as my [LedgerSwitch](https://github.com/devantaris) payment-switch project:
-   - `pg_advisory_xact_lock` on `(user_id, Idempotency-Key)` stops concurrent duplicate submits from double-reserving.
-   - `credit_ledger` is append-only (`BEFORE UPDATE OR DELETE OR TRUNCATE` triggers reject edits).
-   - Partial unique indexes allow at most one `reserve` and one settlement (`capture` or `release`) per `job_id`.
-3. **Crash recovery & reconciler (`backend/app/reconciler.py`):**
-   A 15-second loop re-publishes jobs committed in Postgres if Redis dropped the initial push, recovers jobs left `running` after a worker `SIGKILL`, releases credits on expired jobs, and checks that `accounts.reserved` matches open ledger entries.
-4. **Incident detection (`probe/` + Prometheus + Grafana):**
-   A small Python probe fetches the live frontend `/config.js` and JS files every 20s to catch accidental `localhost` origins and tests `/api/auth/login` → `POST /api/generate` → `GET /api/jobs/{id}`. In testing, deploying a `http://localhost:8000/api` config triggered `FrontendGenerateJourneyBroken` in **70.3 seconds**.
+The brief starts with two real problems:
+1. A video render takes **1–5 minutes**, so if the web request waits for it, HTTP connections time out and users lose paid credits.
+2. In the fictional Friday incident, someone shipped `http://localhost:8000/api` in the frontend. `5xx` API metrics stayed at `0%` because requests never even left the user's laptop—yet **312 generations failed** and customers had to message WhatsApp before anyone noticed.
+
+So every piece of this repo focuses on two simple questions:
+- **How do we make sure no user ever gets double-charged or loses credits on a crash?**
+- **How do we catch broken deploys, bad configs, scrapers, and data leaks before users do?**
+
+---
+
+## How it works (step by step)
+
+1. **You click Generate (`POST /api/generate` → `202 Accepted`):**
+   FastAPI locks `(user_id, Idempotency-Key)`, moves `1` credit from `available` to `reserved`, creates a `queued` job row, writes a `'reserve'` entry to `credit_ledger`, pushes the job ID to Redis, and returns right away.
+2. **A background worker picks it up:**
+   Celery workers (`acks_late=True`, `worker_prefetch_multiplier=1`) render the job cleanly. On success, the credit moves to `'capture'`. On permanent failure after 3 retries, it moves back to `available` with a `'release'` row.
+3. **Database rules protect the money (`LedgerSwitch` pattern):**
+   Reusing the append-only ledger rules from my [LedgerSwitch](https://github.com/devantaris) project, database triggers block edits/deletes on `credit_ledger`, and partial unique indexes make it impossible to capture or release the same job twice.
+4. **If a worker dies mid-job, a reconciler cleans up:**
+   Every 15s, `reconciler.py` finds committed jobs Redis missed, catches `running` jobs abandoned after a `SIGKILL`, and checks that `accounts.reserved` always matches open ledger entries.
+5. **If `localhost` ever sneaks into the frontend again, two guards stop it:**
+   GitHub Actions blocks `localhost` URLs in `frontend/` before merge, and a live `probe` container checks `/config.js` + runs a test Generate flow every 20s (catching a `localhost:8000` break in **70.3s**).
+6. **Least-privilege DB, Edge WAF, and CI security checks harden the stack:**
+   App/worker DB queries run as non-superuser `edxso_app` with PostgreSQL Row Level Security (`FORCE RLS`), Nginx throttles bursts (`429`) and blocks scanners/`/.env`/SQLi (`403`), and CI runs `Gitleaks`, `pip-audit`, and `Trivy`.
 
 ---
 
 ## Quick start
 
-### Windows (PowerShell)
+**Windows (PowerShell):**
 ```powershell
-.\scripts\up.ps1       # generates local .env from .env.example if missing, builds & starts stack
-.\scripts\smoke.ps1    # checks /config.js origin, /api/health, auth, and idempotent job replay
+.\scripts\up.ps1      # creates local .env from .env.example if missing and starts Docker Compose
+.\scripts\smoke.ps1   # checks /config.js, /api/health, login, and idempotent job replay
 ```
 
-### Linux / macOS
+**Linux / macOS:**
 ```bash
-cp .env.example .env   # replace all change-me-* placeholders
+cp .env.example .env  # replace all change-me-* placeholders first
 make up
 make smoke
 ```
 
 - **Studio UI:** `http://localhost:8080`
 - **Prometheus & Alerts:** `http://127.0.0.1:9090/alerts`
-- **Grafana Dashboard:** `http://127.0.0.1:3000` (read-only local Viewer enabled)
+- **Grafana Dashboard:** `http://127.0.0.1:3000`
 
 ---
 
-## Measured highlights (Part A & Part B)
+## Read the docs (short, plain-English guides)
 
-- **Crash & retry tests (`scripts/verify_part_a.py`):** Verified idempotent replay (`202` + `Idempotent-Replayed: true`), `422` payload mismatch, `404` cross-user isolation, transient retries without double charging, terminal refund, and `SIGKILL` mid-job recovery (`133` reserves = `132` captures + `1` release across all test runs).
-- **50-user `k6` load test (`docs/LOAD_TEST_REPORT.md`):** Scaling from `1 worker × 2 slots` to `4 workers × 4 slots` dropped total queue drain from **`768.66s` (`12m 49s`)** to **`125.09s` (`2m 05s`)** (`6.1×` faster) and oldest queued job wait from **`732.29s`** to **`86.0s`**, with `0%` HTTP failures.
-- **Security hardening & retests (`scripts/verify_part_b.py`):** Migrated app/worker DB role from superuser (`53` users visible without `WHERE`) to least-privilege `edxso_app` with PostgreSQL `FORCE ROW LEVEL SECURITY` (`0` cross-tenant rows, ledger `DELETE` rejected), throttled a `45`-request burst with `28 × 429` + blocked `/.env`/SQLi/XSS/scanner probes (`403`), enforced `ALLOW_FAULT_INJECTION=false` (`403` for creators), and fired `RepeatedAuthFailures` + `EnumerationOrUnauthorizedProbeSpike` live in Prometheus.
+**Part A — Reliability, Monitoring & Load Testing**
+- [How the Architecture Fits Together](docs/ARCHITECTURE.md) ([diagram](docs/diagrams/system-architecture.png))
+- [Part A Tests & Live Crash Proof](docs/PART_A_VERIFICATION.md)
+- [50-User k6 Load Test Story](docs/LOAD_TEST_REPORT.md)
+- [Setup, Deploy & Rollback Runbook](docs/RUNBOOK.md)
 
----
-
-## Docs
-
-- **Part A (Architecture & Reliability)**
-  - [System Architecture](docs/ARCHITECTURE.md) ([diagram PNG](docs/diagrams/system-architecture.png))
-  - [Operations, Deploy, Rollback & Reconciliation Runbook](docs/RUNBOOK.md)
-  - [Part A Verification Evidence](docs/PART_A_VERIFICATION.md)
-  - [50-User k6 Load Test Report](docs/LOAD_TEST_REPORT.md)
-- **Part B (AppSec, Postmortem & DevSecOps)**
-  - [Blameless Incident Postmortem & Credit Reconciliation Plan](docs/POSTMORTEM.md)
-  - [Application Security Review, Findings Register & AI Agent Answer](docs/SECURITY_REVIEW.md)
-  - [Security Architecture & Trust Boundaries](docs/diagrams/security-trust-boundaries.png) · [Visual Security Assessment Matrix](docs/diagrams/security-assessment.png)
-  - [Security & Operational Incident Response Runbook](docs/INCIDENT_RESPONSE_RUNBOOK.md)
-  - [DevSecOps Security & Release Gate Workflow](.github/workflows/security.yml)
-  - [Part B Before/After Evidence](docs/evidence/part_b_after.txt) · [Security Alerts Proof](docs/evidence/prometheus-security-alerts.png)
+**Part B — Postmortem, Security & DevSecOps**
+- [Friday Outage Postmortem & Refund Plan](docs/POSTMORTEM.md)
+- [Security Review, Fixes & AI Agent Answer](docs/SECURITY_REVIEW.md)
+- [Security Diagrams: Trust Boundaries](docs/diagrams/security-trust-boundaries.png) · [Visual Assessment](docs/diagrams/security-assessment.png)
+- [Incident Response Runbook](docs/INCIDENT_RESPONSE_RUNBOOK.md)
+- [GitHub Actions Security Gate](.github/workflows/security.yml)
 
 ---
 
-## AI tool disclosure
+## AI disclosure
 
-AI coding assistance (Gemini / Antigravity) was used to scaffold modules, draft documentation, and write test scripts. All database constraints, `SIGKILL` worker recovery, alert firing (`70.3s`), browser captures, `k6` before/after benchmarks, Part B RLS isolation, Nginx WAF/`429` tests, and live security alerts were executed and verified directly against the live Docker Compose stack.
+AI coding assistance (Gemini / Antigravity) helped scaffold starter modules, clean up docs, and write verification scripts. I chose the credit-ledger design from my `LedgerSwitch` project, picked the crash recovery and monitoring approach, and ran every Docker test, `SIGKILL` crash proof, `k6` load run, RLS isolation test, Nginx burst check, and Prometheus alert trigger myself against the live stack.

@@ -1,61 +1,61 @@
-# EDXSO AI Content Studio — System Architecture (Part A)
+# How the System Works (Part A Architecture)
 
-This document defines the production-readiness architecture for the fictional **EDXSO AI Content Studio** demo. Credit reservation and ledger invariants are adapted from the candidate's **LedgerSwitch** payment-switch design (`LedgerSwitch` — double-entry append-only ledger + idempotent settlement).
+Instead of making the user's browser wait 1–5 minutes for a video render, we split the job into small, safe steps across containers. The credit rules here come straight from my **LedgerSwitch** project: *never trust app memory when money or credits are moving—let the database enforce the rules.*
 
 ---
 
-## System Architecture Diagram
+## Big picture
 
 ```mermaid
 flowchart LR
-    U["User / Browser<br/>Static Studio UI + JWT Auth"] -->|HTTPS / HTTP :8080| EDGE["Edge Proxy (Nginx)<br/>X-Request-Id · Security Headers<br/>Static Bundle + /api Proxy"]
-
-    EDGE -->|Relative /api/*| API["Application API (FastAPI)<br/>Auth · Validation · Idempotency-Key<br/>JSON Logs + /metrics"]
-
-    API -->|Atomic Reserve + Job Insert| DB[("PostgreSQL 16<br/>users · accounts · jobs<br/>append-only credit_ledger")]
-    API -->|Enqueue Job ID| REDIS[("Redis 7<br/>Celery Broker<br/>Internal Network")]
-
-    REDIS -->|Prefetch=1, acks_late=True| WORKER["Video Worker Pool (Celery)<br/>30–90s Simulated Render<br/>Safe Retries + Capture/Release"]
-    WORKER -->|Capture / Release Credit| DB
-
-    RECON["Reconciler Service<br/>30s/15s Loop + :9101 /metrics<br/>Orphan Recovery & Invariant Check"] --> DB
+    U["Browser<br/>Studio UI (:8080)"] --> EDGE["Nginx Edge<br/>Static UI + /api proxy"]
+    EDGE --> API["FastAPI (:8000)<br/>Auth + Credit Escrow"]
+    API --> DB[("PostgreSQL 16<br/>accounts · jobs · credit_ledger")]
+    API --> REDIS[("Redis 7<br/>Job Queue")]
+    REDIS --> WORKER["Celery Workers<br/>30–90s render + retries"]
+    WORKER --> DB
+    RECON["Reconciler (15s)<br/>Fixes crashed/missed jobs"] --> DB
     RECON --> REDIS
-
-    PROBE["Synthetic Origin Probe<br/>Checks Live Bundle for localhost<br/>Runs /api/generate + :9102 /metrics"] --> EDGE
-
-    PROM["Prometheus (:9090)<br/>Scrapes API, Reconciler, Probe<br/>Evaluates Alert Rules every 15s"] --> API
+    PROBE["Origin Probe (20s)<br/>Checks for localhost leaks"] --> EDGE
+    PROM["Prometheus (:9090)"] --> API
     PROM --> RECON
     PROM --> PROBE
-    GRAF["Grafana (:3000)<br/>Live Ops Dashboard + Firing Alerts"] --> PROM
+    GRAF["Grafana (:3000)"] --> PROM
 ```
 
----
-
-## Request & Credit Lifecycle
-
-1. **Immediate Async Acceptance (`POST /api/generate`):**
-   - Client sends `Idempotency-Key` + product brief JSON.
-   - API acquires a transaction-scoped advisory lock on `(user_id, idempotency_key)` to serialize duplicate bursts.
-   - Within one database transaction: decrements `accounts.available`, increments `accounts.reserved`, inserts `jobs` (`status = 'queued'`), and inserts a `'reserve'` row into `credit_ledger`.
-   - After commit, API publishes the task ID to Redis via Celery and immediately returns `202 Accepted` with `job_id`.
-2. **Worker Processing (`backend/app/tasks.py`):**
-   - Celery workers run with `worker_prefetch_multiplier=1` and `task_acks_late=True`.
-   - Simulated rendering sleeps 30–90s (configurable for tests).
-   - **Success:** atomically sets `status = 'succeeded'`, decrements `accounts.reserved`, and inserts a `'capture'` row into `credit_ledger`.
-   - **Transient failure:** sets `status = 'queued'` and retries with exponential backoff without touching credits.
-   - **Final failure:** atomically sets `status = 'failed'`, decrements `accounts.reserved`, increments `accounts.available`, and inserts a `'release'` row.
-3. **Database Guarantees Against Double-Charging:**
-   - Append-only triggers on `credit_ledger` reject `UPDATE`, `DELETE`, and `TRUNCATE`.
-   - Partial unique index `credit_ledger_one_settlement_per_job` enforces at most one `capture` or `release` row per `job_id`.
-4. **Crashed-Worker & Broker-Drop Reconciliation (`backend/app/reconciler.py`):**
-   - Re-publishes jobs committed in Postgres whose initial Redis enqueue failed.
-   - Detects `running` jobs whose age exceeds `simulated_duration_sec + JOB_STALE_GRACE_SEC` and that have no active Celery worker executing them; either re-queues (when attempts remain) or safely releases credits.
-   - Verifies `accounts.reserved` equals open ledger reserves (`credit_ledger_invariant_mismatch`).
+Visual diagram: [system-architecture.png](diagrams/system-architecture.png)
 
 ---
 
-## Network & Trust Boundaries (Part A Baseline)
+## Step-by-step: what happens to one video job
 
-- **`internal` Docker network (`internal: true`):** Only `postgres`, `redis`, `seed`, `api`, `worker`, and `reconciler` attach here. Postgres and Redis expose no host ports.
-- **`app_net` Docker bridge:** Connects `edge`, `api`, `probe`, `reconciler`, `prometheus`, and `grafana`.
-- **Single public app entrypoint:** `edge` (`localhost:8080`) serves the frontend and proxies `/api/*` using relative origins (`/api`), eliminating hardcoded `localhost:8000` calls.
+### Step 1: The browser sends `/api/generate` (and gets a `202` right away)
+1. Nginx forwards `/api/generate` to FastAPI with a tracking `X-Request-Id`.
+2. FastAPI requires an `Idempotency-Key` header. It takes a Postgres advisory lock on `(user_id, idempotency_key)` so two fast clicks cannot create two charges.
+3. In **one Postgres transaction**, it moves `1` credit from `available` to `reserved`, creates the job row (`queued`), and appends a `'reserve'` row in `credit_ledger`.
+4. After commit, FastAPI pushes the job ID to Redis and immediately responds **`202 Accepted`**. If you send the same `Idempotency-Key` again, it simply returns the same `job_id` without touching credits.
+
+### Step 2: A worker picks up the job cleanly
+- Celery workers run with `worker_prefetch_multiplier=1` and `acks_late=True`, so a slow or crashed worker doesn't hoard queued tasks in RAM.
+- While rendering, if a temporary error happens (`attempts < 3`), the job retries with backoff and the credit stays safely in `reserved`.
+- If it succeeds, one DB transaction marks the job `succeeded`, lowers `reserved`, and appends a `'capture'` row.
+- If it fails all 3 attempts, one DB transaction marks it `failed`, returns the credit to `available`, and appends a `'release'` row.
+
+### Step 3: Why a double-charge is impossible at the database level
+Application bugs can happen, so `db/init/001_schema.sql` locks down `credit_ledger` directly:
+- Triggers block any `UPDATE`, `DELETE`, or `TRUNCATE` on `credit_ledger`.
+- Partial unique indexes allow at most **one** `'reserve'` and **one** settlement (`'capture'` or `'release'`) per `job_id`.
+
+### Step 4: What if Postgres commits, Redis fails, or a worker gets killed mid-job?
+A lightweight loop ([reconciler.py](../backend/app/reconciler.py)) runs every 15 seconds:
+- **Committed in Postgres, never reached Redis:** pushes it to Redis again.
+- **Worker died (`SIGKILL`) mid-render:** sees a `running` job older than `simulated_duration_sec + grace` with no active worker holding it, and safely re-queues it (or refunds after 3 failed attempts).
+- **Ledger check:** compares `accounts.reserved` against open ledger rows. If anything disagrees, it raises an alert (`CreditLedgerInvariantMismatch`) instead of guessing a fix.
+
+---
+
+## Network isolation (keeping Postgres & Redis private)
+
+- **`internal` network (`internal: true`):** holds Postgres and Redis with **zero host ports** and no internet access.
+- **`app_net` bridge:** connects Edge, API, Probe, Reconciler, Prometheus, and Grafana.
+- **Single public door:** users only talk to `edge` on `:8080`, using relative `/api` paths configured in `frontend/config.js`.

@@ -1,91 +1,57 @@
-# EDXSO AI Content Studio — Operations, Deployment & Rollback Runbook
+# Setup, Deployment & Recovery Runbook
 
-> **Scope:** Fictional assessment environment (`@fictional.edxso.demo`) demonstrating Part A reliability, reproducible infrastructure, monitoring/alerting, and credit safety.
-
----
-
-## 1. Architecture & Credit Safety Summary
-
-- **Entry & Edge (`edge`, port `8080`):** Nginx reverse proxy serving the static frontend bundle (`frontend/`) and forwarding `/api/*` to FastAPI (`api:8000`) while injecting `X-Request-Id` on every request.
-- **API (`api`, port `8000`):** FastAPI service validating JWT sessions, requiring `Idempotency-Key` on `POST /api/generate`, reserving credits atomically in PostgreSQL, and enqueueing jobs to Redis.
-- **Queue & Workers (`redis`, `worker`):** Celery (`acks_late=True`, `worker_prefetch_multiplier=1`, `task_reject_on_worker_lost=True`) simulating 30–90 second generation with bounded retries and backoff.
-- **Credit Ledger (`db/init/001_schema.sql`, `backend/app/ledger.py`):** Adapted from the candidate's **LedgerSwitch** payment-switch project:
-  - `accounts(available, reserved)` with `CHECK (available >= 0 AND reserved >= 0)`.
-  - Append-only `credit_ledger` table protected by database `BEFORE UPDATE OR DELETE OR TRUNCATE` triggers.
-  - Partial unique indexes (`credit_ledger_one_reserve_per_job`, `credit_ledger_one_settlement_per_job`) guaranteeing each job can reserve at most once and settle (`capture` or `release`) at most once.
-- **Reconciler (`reconciler`, metrics on `:9101`):** Runs every 15 seconds to republish committed jobs whose broker push failed, detect orphaned jobs whose worker crashed (`status = 'running'` past `simulated_duration_sec + grace` with no active Celery task), expire hour-old queued jobs, and audit `accounts.reserved` against `credit_ledger`.
-- **Synthetic Origin Probe (`probe`, metrics on `:9102`):** Continuously inspects the live served frontend bundle/config for accidental `localhost` / `127.0.0.1` URLs and tests `/api/auth/login` → `POST /api/generate` → `GET /api/jobs/{id}` using the origin configured in the live frontend.
+A practical guide to starting the local studio, shipping updates safely with automatic rollback, and understanding how failed jobs recover.
 
 ---
 
-## 2. Environment Configuration
+## 1. Environment config (`.env`)
 
-Copy `.env.example` to `.env` before running Compose directly (or run `./scripts/up.ps1`, which generates random local secrets into `.env` if missing).
+Copy `.env.example` to `.env` before running Docker Compose directly (or run `.\scripts\up.ps1`, which creates `.env` with fresh local secrets automatically). Every required variable uses `${VAR:?}` in `docker-compose.yml` so nothing boots silently with blank secrets:
 
-Required variables (enforced via `${VAR:?}` in `docker-compose.yml`):
-
-| Variable | Purpose | Notes |
-|---|---|---|
-| `IMAGE_TAG` | Container tag for deploy/rollback | Defaults to `dev`; `deploy` sets short git SHA |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | PostgreSQL credentials | Isolated on Docker `internal` network |
-| `REDIS_PASSWORD` | Redis broker password | Isolated on Docker `internal` network |
-| `JWT_SECRET` | HS256 signing key | Generate ≥32 random bytes locally |
-| `FRONTEND_API_BASE_URL` | Frontend API origin | Must stay `/api`; never `localhost` |
-| `DEMO_USER_PASSWORD` | Password for seeded `@fictional.edxso.demo` users | Never commit real `.env` values |
-| `SYNTHETIC_PROBE_PASSWORD` | Password for `probe-bot@fictional.edxso.demo` | Never commit real `.env` values |
-| `GF_SECURITY_ADMIN_PASSWORD` | Local Grafana admin password | Never commit real `.env` values |
+- **Database & Redis (private `internal` net):** `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_DB_USER`, `APP_DB_PASSWORD`, `REDIS_PASSWORD`
+- **App & Frontend:** `IMAGE_TAG` (short git SHA on deploy), `JWT_SECRET`, `FRONTEND_API_BASE_URL` (must stay `/api`), `ALLOW_FAULT_INJECTION` (`false` in prod mode)
+- **Seed & Monitoring:** `DEMO_USER_PASSWORD`, `SYNTHETIC_PROBE_PASSWORD`, `GF_SECURITY_ADMIN_PASSWORD`
 
 ---
 
-## 3. Setup & Startup
+## 2. Starting up
 
-### Windows (PowerShell)
+**Windows (PowerShell):**
 ```powershell
 .\scripts\up.ps1
 .\scripts\smoke.ps1
 ```
 
-### Linux / macOS
+**Linux / macOS:**
 ```bash
-cp .env.example .env   # Replace all change-me-* placeholders
+cp .env.example .env   # replace change-me-* placeholders
 make up
 make smoke
 ```
 
-Local URLs once running:
-- **Studio App (via Edge):** `http://localhost:8080`
-- **Prometheus & Alerts:** `http://localhost:9090/alerts`
-- **Grafana Dashboard:** `http://localhost:3000`
+- **Studio UI:** `http://localhost:8080`
+- **Prometheus & Alerts:** `http://127.0.0.1:9090/alerts`
+- **Grafana Dashboard:** `http://127.0.0.1:3000`
 
 ---
 
-## 4. Deployment & Rollback Procedure
+## 3. Deploying and rolling back
 
-### Automated Tag-Based Deploy
-- **Windows:** `.\scripts\deploy.ps1`
-- **Linux/macOS:** `make deploy`
+- **Deploy:** `.\scripts\deploy.ps1` (Windows) or `make deploy` (Linux/macOS)
+- **Manual rollback:** `.\scripts\rollback.ps1` (Windows) or `make rollback` (Linux/macOS)
 
-What deploy executes:
-1. Saves the current `IMAGE_TAG` to `.last_deployed_tag`.
-2. Tags new backend/probe images with the current short git SHA (`git rev-parse --short HEAD`).
-3. Runs `docker compose up -d` (which executes idempotent `seed` checks before `api` starts).
-4. Runs `smoke` (`smoke.ps1` / `smoke.sh`), checking `/config.js` for `localhost` leaks, `/api/health`, login, idempotent `POST /api/generate`, and `GET /api/jobs/{id}`.
-5. **Automatic rollback:** If smoke verification fails, `rollback` immediately restores the previous `IMAGE_TAG` and re-verifies health.
-
-### Manual Rollback
-- **Windows:** `.\scripts\rollback.ps1` (or `.\scripts\rollback.ps1 -TargetTag <sha>`)
-- **Linux/macOS:** `make rollback` (or `./scripts/rollback.sh <sha>`)
-
-> **Migration compatibility rule:** Schema changes are additive and backward-compatible so rolling back application containers never requires a destructive database downgrade.
+What happens step by step during a deploy:
+1. Saves the working `IMAGE_TAG` into `.last_deployed_tag`.
+2. Builds images tagged with the current short Git commit (`git rev-parse --short HEAD`).
+3. Runs `seed` migrations/setup first, then starts updated containers.
+4. Runs `smoke` (`/config.js` check for `localhost`, `/api/health`, test login, idempotent job submit).
+5. **Auto-rollback:** If smoke fails, deploy immediately restores the previous `IMAGE_TAG`. Schema changes are kept additive so rolling back app containers never needs a database downgrade.
 
 ---
 
-## 5. How Failed & Abandoned Jobs Are Reconciled
+## 4. How broken or crashed jobs recover
 
-1. **Transient worker exception (`attempts < max_attempts`):** Worker sets job back to `queued` and calls `self.retry()` with exponential backoff. Credits stay `reserved` (not released, not double-reserved).
-2. **Terminal worker failure (`attempts >= max_attempts`):** Worker atomically marks job `failed`, inserts a single `release` ledger row, and increments `accounts.available` while decrementing `accounts.reserved`.
-3. **Worker killed mid-sleep (`SIGKILL` / OOM):**
-   - Celery `acks_late=True` and `task_reject_on_worker_lost=True` preserve unacknowledged broker delivery.
-   - Independently, `reconciler` polls every 15s for `status = 'running'` rows older than `simulated_duration_sec + JOB_STALE_GRACE_SEC` that do not appear in Celery `inspect().active()`.
-   - If `attempts < max_attempts`, `reconciler` assigns a fresh `celery_task_id` and re-queues the job; if retries are exhausted, it atomically fails the job and releases the reserved credit.
-4. **Ledger invariant safeguard:** `reconciler` checks `accounts.reserved == sum(open reserve - capture/release)` across all users. Any discrepancy triggers `CreditLedgerInvariantMismatch` instead of guessing an automatic balance adjustment.
+- **Temporary worker error (attempts `< 3`):** Worker resets the job to `queued` and retries with backoff. Credits stay safely in `reserved`.
+- **Failed 3 times:** Worker marks the job `failed` and appends a `'release'` row so the user gets their credit back automatically.
+- **Worker killed mid-job (`SIGKILL` / OOM):** Every 15 seconds, `reconciler.py` finds `running` jobs stuck past `simulated_duration_sec + grace` with no active worker holding them and re-queues them (or refunds after 3 tries).
+- **Ledger invariant safeguard:** Reconciler continuously checks that `accounts.reserved` matches open `credit_ledger` rows and alerts on mismatch without mutating balances.
