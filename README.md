@@ -4,6 +4,35 @@ Async AI video-ad studio and credit ledger built for **EDXSO - DevSecOps & Produ
 
 ---
 
+## Quick Start (1 Command to Run & Test)
+
+Requirements: Docker + Docker Compose (no Node/npm install needed - the frontend is plain static HTML/CSS/JS served by Nginx).
+
+**Linux / macOS / Git Bash (or WSL):**
+```bash
+git clone https://github.com/devantaris/edxso-devsecops-assignment-1.git
+cd edxso-devsecops-assignment-1
+make up        # auto-generates .env, builds containers, runs smoke test, prints login details
+```
+
+**Windows (Command Prompt or PowerShell):**
+```bat
+git clone https://github.com/devantaris/edxso-devsecops-assignment-1.git
+cd "edxso-devsecops-assignment-1"
+scripts\up.cmd    :: auto-generates .env, starts Docker Compose, runs smoke test, prints login details
+```
+
+Once it finishes:
+- **Open Studio UI:** `http://localhost:8080` -> click **Create account** for 10 free credits immediately, or click **Fill Alice** and use the `DEMO_USER_PASSWORD` printed in your terminal (also in `.env`).
+- **Grafana Dashboard:** `http://127.0.0.1:3000`
+- **Prometheus Alerts:** `http://127.0.0.1:9090/alerts`
+- **Run full test suites:**
+  - `python scripts/verify_part_a.py` (tests idempotency replay, `404` isolation, retries, refunds, and killing the worker mid-job with `SIGKILL`)
+  - `python scripts/verify_part_b.py` (tests Postgres RLS isolation, Nginx `429` burst throttling, WAF `403` blocks, fault-injection `403`, and firing Prometheus alerts)
+- **Stop containers:** `docker compose down` (or `make down`)
+
+---
+
 ## Why I built it this way
 
 The brief gives two main problems to solve:
@@ -26,28 +55,7 @@ Every piece here solves one of those risks: never double-charge or drop credits 
 
 ---
 
-## Quick start
-
-**Windows (PowerShell):**
-```powershell
-.\scripts\up.ps1      # creates local .env from .env.example if missing and starts Docker Compose
-.\scripts\smoke.ps1   # checks /config.js, /api/health, login, and idempotent job replay
-```
-
-**Linux / macOS:**
-```bash
-cp .env.example .env  # replace all change-me-* placeholders first
-make up
-make smoke
-```
-
-- Studio UI: `http://localhost:8080`
-- Prometheus & Alerts: `http://127.0.0.1:9090/alerts`
-- Grafana Dashboard: `http://127.0.0.1:3000`
-
----
-
-## Docs
+## Docs & Evidence
 
 **Part A - Reliability, Monitoring & Load Testing**
 - [Architecture & Design Decisions](docs/ARCHITECTURE.md) ([diagram](docs/diagrams/system-architecture.png))
@@ -57,7 +65,7 @@ make smoke
 
 **Part B - Postmortem, Security & DevSecOps**
 - [Friday Incident Postmortem & Refund Plan](docs/POSTMORTEM.md)
-- [Security Review, Fixes & AI Agent Answer](docs/SECURITY_REVIEW.md)
+- [Security Review, Findings Register & AI Agent Answer](docs/SECURITY_REVIEW.md)
 - [Trust Boundaries Diagram](docs/diagrams/security-trust-boundaries.png) / [Visual Security Assessment](docs/diagrams/security-assessment.png)
 - [Incident Response Runbook](docs/INCIDENT_RESPONSE_RUNBOOK.md)
 - [GitHub Actions Security Workflow](.github/workflows/security.yml)

@@ -1,8 +1,8 @@
-.PHONY: up down logs smoke deploy rollback
+.PHONY: up down logs smoke test deploy rollback
 
 up:
-	@if [ ! -f .env ]; then echo "Missing .env - copy .env.example to .env first"; exit 1; fi
-	docker compose up -d --build
+	chmod +x ./scripts/*.sh
+	./scripts/up.sh
 
 down:
 	docker compose down
@@ -12,6 +12,10 @@ logs:
 
 smoke:
 	./scripts/smoke.sh
+
+test:
+	python3 scripts/verify_part_a.py
+	python3 scripts/verify_part_b.py
 
 deploy:
 	./scripts/deploy.sh
